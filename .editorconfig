@@ -1,0 +1,69 @@
+root = true
+
+[*]
+# https://github.com/editorconfig/editorconfig/wiki/EditorConfig-Properties#widely-supported-by-editors
+charset = utf-8
+end_of_line = crlf
+indent_size = 4
+indent_style = space
+insert_final_newline = true
+max_line_length = 120
+tab_width = 4
+ij_continuation_indent_size = 4
+ij_any_wrap_long_lines = false
+trim_trailing_whitespace = true
+
+[{*.gant,*.gradle,*.groovy,*.gy}]
+ij_groovy_use_single_class_imports = true
+ij_groovy_class_count_to_use_import_on_demand = 999
+ij_groovy_names_count_to_use_import_on_demand = 999
+
+# noinspection EditorConfigKeyCorrectness
+[{*.kt,*.kts}]
+ij_kotlin_name_count_to_use_star_import = 999
+ij_kotlin_name_count_to_use_star_import_for_members = 999
+ij_kotlin_imports_layout = *,^
+ij_kotlin_packages_to_use_import_on_demand = io.ktor.**
+
+ktlint_function_naming_ignore_when_annotated_with = Composable
+
+ktlint_standard_function-signature = disabled
+ktlint_standard_class-signature = disabled
+ktlint_standard_chain-method-continuation = disabled
+ktlint_standard_function-expression-body = disabled
+
+ktlint_standard_annotation = disabled
+
+ktlint_standard_string-template-indent = disabled
+
+ktlint_standard_no-empty-first-line-in-class-body = disabled
+ktlint_standard_blank-line-before-declaration = disabled
+ktlint_standard_no-blank-line-in-list = disabled
+
+ktlint_standard_no-single-line-block-comment = disabled
+ktlint_standard_spacing-between-declarations-with-comments = disabled
+ktlint_standard_no-consecutive-comments = disabled
+ktlint_standard_value-argument-comment = disabled
+
+ktlint_standard_multiline-expression-wrapping = disabled
+ktlint_standard_parameter-list-wrapping = disabled
+ktlint_standard_argument-list-wrapping = disabled
+ktlint_standard_enum-wrapping = disabled
+ktlint_standard_condition-wrapping = disabled
+
+ktlint_standard_blank-line-between-when-conditions = disabled
+ktlint_standard_mixed-condition-operators = disabled
+ktlint_standard_when-entry-bracing = disabled
+ktlint_standard_kdoc = disabled
+ktlint_standard_filename = disabled
+ktlint_standard_package-name = disabled
+
+[.editorconfig]
+ij_editorconfig_space_after_comma = false # Workaround for parsing problem of .editorconfig by KtLint
+
+# Overridden rule set
+ij_kotlin_keep_blank_lines_before_right_brace = 0
+ij_kotlin_keep_blank_lines_in_code = 1
+ij_kotlin_keep_blank_lines_in_declarations = 1
+ij_kotlin_line_comment_add_space = true
+ij_kotlin_line_comment_at_first_column = false
