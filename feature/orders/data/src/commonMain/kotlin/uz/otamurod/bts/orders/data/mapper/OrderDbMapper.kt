@@ -1,8 +1,8 @@
 package uz.otamurod.bts.orders.data.mapper
 
+import uz.otamurod.bts.core.domain.model.Coordinates
 import uz.otamurod.bts.database.OrderEntity
 import uz.otamurod.bts.database.StopEntity
-import uz.otamurod.bts.orders.domain.model.Coordinates
 import uz.otamurod.bts.orders.domain.model.Order
 import uz.otamurod.bts.orders.domain.model.OrderStop
 

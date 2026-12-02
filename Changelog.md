@@ -5,6 +5,7 @@
 **Features**
 
 - BTS-2 Add orders feature with DB and DI setup<br>
+- BTS-3 Add native location handling, navigation, and order detail screen<br>
 
 **Technical**
 

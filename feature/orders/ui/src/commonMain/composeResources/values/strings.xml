@@ -2,4 +2,21 @@
     <string name="orders_title">Buyurtmalar</string>
     <string name="orders_error">Buyurtmalarni yuklab bo‘lmadi</string>
     <string name="order_number">Buyurtma № %1$s</string>
+    <string name="order_card_number">No. %1$s</string>
+    <string name="distance_km">%1$s KM</string>
+    <string name="orders_search_hint">Buyurtma raqamini qidiring</string>
+    <string name="orders_empty">Hozircha buyurtmalar yo‘q</string>
+    <string name="orders_no_results">Bu raqam bo‘yicha buyurtma topilmadi</string>
+    <string name="retry">Qayta urinish</string>
+    <string name="search">Qidirish</string>
+    <string name="close_search">Qidiruvni yopish</string>
+    <string name="more_options">Batafsil</string>
+    <string name="new_order_title">Yangi buyurtma</string>
+    <string name="new_order_pending">Xarita va manzil tanlash tez orada qo‘shiladi</string>
+    <string name="order_not_found">Buyurtma topilmadi</string>
+    <string name="back_to_orders">Buyurtmalarga qaytish</string>
+    <string name="map_pending">Xarita tez orada qo‘shiladi</string>
+    <string name="location_denied">Joylashuvga ruxsat berilmagan</string>
+    <string name="location_disabled">Joylashuv xizmati o‘chiq</string>
+    <string name="settings">Sozlamalar</string>
 </resources>

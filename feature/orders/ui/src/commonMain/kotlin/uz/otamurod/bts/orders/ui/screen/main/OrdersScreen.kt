@@ -1,0 +1,299 @@
+package uz.otamurod.bts.orders.ui.screen.main
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import dev.icerock.moko.permissions.DeniedAlwaysException
+import dev.icerock.moko.permissions.DeniedException
+import dev.icerock.moko.permissions.Permission
+import dev.icerock.moko.permissions.compose.BindEffect
+import dev.icerock.moko.permissions.compose.rememberPermissionsControllerFactory
+import dev.icerock.moko.permissions.location.LOCATION
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
+import uz.otamurod.bts.core.domain.model.Coordinates
+import uz.otamurod.bts.core.domain.model.LocationStatus
+import uz.otamurod.bts.orders.domain.interactor.OrdersRankingHelper
+import uz.otamurod.bts.orders.domain.sample.SampleDataProvider
+import uz.otamurod.bts.orders.resources.Res
+import uz.otamurod.bts.orders.resources.orders_empty
+import uz.otamurod.bts.orders.resources.orders_error
+import uz.otamurod.bts.orders.resources.orders_no_results
+import uz.otamurod.bts.orders.resources.retry
+import uz.otamurod.bts.orders.ui.model.OrdersState
+import uz.otamurod.bts.orders.ui.screen.main.widgets.CenterMessageWidget
+import uz.otamurod.bts.orders.ui.screen.main.widgets.LocationNoticeWidget
+import uz.otamurod.bts.orders.ui.screen.main.widgets.OrderCardWidget
+import uz.otamurod.bts.orders.ui.screen.main.widgets.OrdersPalette
+import uz.otamurod.bts.orders.ui.screen.main.widgets.OrdersToolbarWidget
+
+@Composable
+fun OrdersScreen(
+    onOrderClick: (String) -> Unit,
+    viewModel: OrdersViewModel = koinViewModel(),
+) {
+    val permissionsFactory = rememberPermissionsControllerFactory()
+    val permissionsController = remember(permissionsFactory) {
+        permissionsFactory.createPermissionsController()
+    }
+    val scope = rememberCoroutineScope()
+    var permissionRequested by rememberSaveable { mutableStateOf(false) }
+
+    BindEffect(permissionsController)
+
+    DisposableEffect(viewModel) {
+        viewModel.startLocation()
+
+        onDispose {
+            viewModel.stopLocation()
+        }
+    }
+
+    LaunchedEffect(permissionsController) {
+        if (permissionsController.isPermissionGranted(Permission.LOCATION)) {
+            viewModel.onPermissionResult(true)
+        } else if (!permissionRequested) {
+            permissionRequested = true
+
+            try {
+                permissionsController.providePermission(Permission.LOCATION)
+                viewModel.onPermissionResult(true)
+            } catch (_: DeniedAlwaysException) {
+                viewModel.onPermissionResult(false)
+            } catch (_: DeniedException) {
+                viewModel.onPermissionResult(false)
+            }
+        } else {
+            viewModel.onPermissionResult(false)
+        }
+    }
+
+    LifecycleEventEffect(
+        event = Lifecycle.Event.ON_RESUME,
+    ) {
+        scope.launch {
+            if (permissionsController.isPermissionGranted(Permission.LOCATION)) {
+                viewModel.onPermissionResult(true)
+            }
+        }
+    }
+
+    OrdersView(
+        state = viewModel.state,
+        locationStatus = viewModel.locationStatus,
+        searchQuery = viewModel.searchQuery,
+        isSearchVisible = viewModel.isSearchVisible,
+        actions = OrdersScreenActions(
+            onOrderClick = onOrderClick,
+            onSearchClick = {
+                viewModel.showSearch(!viewModel.isSearchVisible)
+            },
+            onQueryChange = viewModel::updateSearchQuery,
+            onRetry = viewModel::retry,
+            onOpenSettings = {
+                if (viewModel.locationStatus == LocationStatus.PermissionDenied) {
+                    permissionsController.openAppSettings()
+                } else {
+                    viewModel.openLocationSettings()
+                }
+            },
+        ),
+    )
+}
+
+@Composable
+private fun OrdersView(
+    state: OrdersState,
+    locationStatus: LocationStatus,
+    searchQuery: String,
+    isSearchVisible: Boolean,
+    actions: OrdersScreenActions,
+) {
+    val listState = rememberLazyListState()
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.White),
+    ) {
+        OrdersToolbarWidget(
+            searchQuery = searchQuery,
+            isSearchVisible = isSearchVisible,
+            onSearchClick = actions.onSearchClick,
+            onQueryChange = actions.onQueryChange,
+        )
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(OrdersPalette.contentBackground),
+        ) {
+            when (state) {
+                OrdersState.Loading -> CircularProgressIndicator(
+                    modifier = Modifier.align(Alignment.Center),
+                    color = OrdersPalette.green,
+                )
+
+                OrdersState.Failed -> Column(
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(text = stringResource(Res.string.orders_error))
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Button(onClick = actions.onRetry) {
+                        Text(text = stringResource(Res.string.retry))
+                    }
+                }
+
+                is OrdersState.Ready -> {
+                    when {
+                        state.totalCount == 0 -> CenterMessageWidget(
+                            message = stringResource(Res.string.orders_empty),
+                        )
+
+                        state.orders.isEmpty() -> CenterMessageWidget(
+                            message = stringResource(Res.string.orders_no_results),
+                        )
+
+                        else -> LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            state = listState,
+                            contentPadding = PaddingValues(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(16.dp),
+                        ) {
+                            items(state.orders, key = { it.id }) { order ->
+                                OrderCardWidget(
+                                    order = order,
+                                    onClick = {
+                                        actions.onOrderClick(order.id)
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            if (locationStatus == LocationStatus.PermissionDenied ||
+                locationStatus == LocationStatus.ServicesDisabled
+            ) {
+                LocationNoticeWidget(
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                    locationStatus = locationStatus,
+                    onOpenSettings = actions.onOpenSettings,
+                )
+            }
+        }
+    }
+}
+
+private class OrdersScreenActions(
+    val onOrderClick: (String) -> Unit,
+    val onSearchClick: () -> Unit,
+    val onQueryChange: (String) -> Unit,
+    val onRetry: () -> Unit,
+    val onOpenSettings: () -> Unit,
+)
+
+private val previewActions = OrdersScreenActions(
+    onOrderClick = {},
+    onSearchClick = {},
+    onQueryChange = {},
+    onRetry = {},
+    onOpenSettings = {},
+)
+
+@Preview(showBackground = true, widthDp = 375, heightDp = 730)
+@Composable
+private fun OrdersViewPreview() {
+    MaterialTheme {
+        OrdersView(
+            state = OrdersState.Ready(
+                orders = OrdersRankingHelper.rank(
+                    orders = SampleDataProvider().provide(),
+                    deviceCoordinates = Coordinates(41.3111, 69.2797),
+                ),
+                totalCount = 20,
+            ),
+            locationStatus = LocationStatus.WaitingForFix,
+            searchQuery = "",
+            isSearchVisible = false,
+            actions = previewActions,
+        )
+    }
+}
+
+@Preview(showBackground = true, widthDp = 375, heightDp = 730)
+@Composable
+private fun OrdersViewEmptyPreview() {
+    MaterialTheme {
+        OrdersView(
+            state = OrdersState.Ready(emptyList(), 0),
+            locationStatus = LocationStatus.WaitingForFix,
+            searchQuery = "",
+            isSearchVisible = false,
+            actions = previewActions,
+        )
+    }
+}
+
+@Preview(showBackground = true, widthDp = 375, heightDp = 730)
+@Composable
+private fun OrdersViewLoadingPreview() {
+    MaterialTheme {
+        OrdersView(
+            state = OrdersState.Loading,
+            locationStatus = LocationStatus.WaitingForFix,
+            searchQuery = "",
+            isSearchVisible = false,
+            actions = previewActions,
+        )
+    }
+}
+
+@Preview(showBackground = true, widthDp = 375, heightDp = 730)
+@Composable
+private fun OrdersViewErrorPreview() {
+    MaterialTheme {
+        OrdersView(
+            state = OrdersState.Failed,
+            locationStatus = LocationStatus.WaitingForFix,
+            searchQuery = "",
+            isSearchVisible = false,
+            actions = previewActions,
+        )
+    }
+}

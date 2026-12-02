@@ -32,4 +32,11 @@ dependencyResolutionManagement {
 include(":androidApp")
 include(":shared")
 
-include(":core:domain", ":data:database", ":feature:orders:domain", ":feature:orders:data", ":feature:orders:ui")
+include(
+    ":core:domain",
+    ":core:infrastructure",
+    ":data:database",
+    ":feature:orders:domain",
+    ":feature:orders:data",
+    ":feature:orders:ui",
+)

@@ -10,6 +10,7 @@ application.
 | App     | `androidApp`            | Android application host and `Application`-scoped Koin startup.                                    |
 | App     | `shared`                | Compose Multiplatform entry point, shared app wiring, and iOS framework entry point.               |
 | Core    | `core/domain`           | Cross-feature pure value types such as coordinates.                                                |
+| Core    | `core/infrastructure`   | Native foreground location adapters and platform location DI.                                      |
 | Data    | `data/database`         | Room database, entities, DAOs, schemas, platform builders, and database DI.                        |
 | Feature | `feature/orders/domain` | Order models and `OrdersInteractorApi` and `OrdersRepositoryApi` contracts.                        |
 | Feature | `feature/orders/data`   | Room data source, mappers, repository and interactor implementations, sample seeding, and data DI. |
@@ -23,15 +24,19 @@ androidApp / iosApp
           │
           ▼
        shared
-       ├── feature/orders/ui ──► feature/orders/domain
+       ├── feature/orders/ui ──► feature/orders/domain ──► core/domain
        ├── feature/orders/data ──► feature/orders/domain
        │                         └── data/database
+       ├── core/infrastructure ──► core/domain
        └── data/database
 ```
 
 The UI module depends on domain contracts and models. It never imports the data implementation. The data module
 implements domain contracts and is the only feature layer that reaches the database module. The composition root
 assembles all implementations through Koin.
+
+Navigation lives in `shared` and uses typed Navigation 3 routes for the list, new order, and order detail ID. The
+list route retains its search state and lazy-list position while detail is open.
 
 ## Runtime data flow
 
@@ -63,8 +68,9 @@ creating the shared Compose view controller.
 The root Koin setup includes:
 
 - `databaseModule`, with Android and iOS actual implementations.
+- `locationModule`, with Android and iOS native foreground location implementations.
 - `ordersDataModule`, which includes data source, repository, and interactor modules.
-- `ordersUiModule`, which registers `OrdersViewModel`.
+- `ordersUiModule`, which registers `OrdersViewModel` and `OrderDetailViewModel`.
 
 Implementations remain internal where they cross only within their feature module. Public boundaries use `*Api`
 contracts.
