@@ -1,0 +1,5 @@
+<resources>
+    <string name="orders_title">Buyurtmalar</string>
+    <string name="orders_error">Buyurtmalarni yuklab bo‘lmadi</string>
+    <string name="order_number">Buyurtma № %1$s</string>
+</resources>

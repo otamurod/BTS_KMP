@@ -1,0 +1,31 @@
+package uz.otamurod.bts.database
+
+import androidx.room.Room
+import androidx.room.RoomDatabase
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import kotlinx.cinterop.ExperimentalForeignApi
+import platform.Foundation.NSDocumentDirectory
+import platform.Foundation.NSFileManager
+import platform.Foundation.NSUserDomainMask
+
+fun getDatabaseBuilder(): RoomDatabase.Builder<OrdersDatabase> {
+    val dbFilePath = documentDirectory() + "/${OrdersDatabase.DATABASE_NAME}"
+
+    return Room
+        .databaseBuilder<OrdersDatabase>(name = dbFilePath)
+        .setDriver(BundledSQLiteDriver())
+        .fallbackToDestructiveMigration(false)
+}
+
+@OptIn(ExperimentalForeignApi::class)
+private fun documentDirectory(): String {
+    val documentDirectory = NSFileManager.defaultManager.URLForDirectory(
+        directory = NSDocumentDirectory,
+        inDomain = NSUserDomainMask,
+        appropriateForURL = null,
+        create = false,
+        error = null,
+    )
+
+    return requireNotNull(documentDirectory?.path)
+}
