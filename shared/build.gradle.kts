@@ -2,6 +2,7 @@ import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
 
 plugins {
     id("bts.kmp.compose.library")
+    alias(libs.plugins.kotlin.serialization)
 }
 
 kotlin {
@@ -31,6 +32,7 @@ kotlin {
             implementation(project(":data:database"))
             implementation(project(":feature:orders:data"))
             implementation(project(":feature:orders:ui"))
+            implementation(project(":core:infrastructure"))
 
             implementation(libs.koin.core)
             implementation(libs.koin.compose.viewmodel)
@@ -42,6 +44,8 @@ kotlin {
             implementation(libs.compose.uiToolingPreview)
             implementation(libs.androidx.lifecycle.viewmodelCompose)
             implementation(libs.androidx.lifecycle.runtimeCompose)
+            implementation(libs.navigation3.ui)
+            implementation(libs.navigation3.viewmodel)
         }
         getByName("androidDeviceTest").dependencies {
             implementation(libs.androidx.testRunner)
@@ -51,4 +55,8 @@ kotlin {
 
 dependencies {
     androidRuntimeClasspath(libs.compose.uiTooling)
+}
+
+compose.resources {
+    packageOfResClass = "uz.otamurod.bts.resources"
 }

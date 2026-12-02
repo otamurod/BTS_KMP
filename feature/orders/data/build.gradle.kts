@@ -13,4 +13,8 @@ kotlin {
 
         implementation(libs.koin.core)
     }
+
+    sourceSets.commonTest.dependencies {
+        implementation(libs.kotlin.test)
+    }
 }

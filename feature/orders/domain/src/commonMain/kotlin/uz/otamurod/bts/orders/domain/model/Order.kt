@@ -1,5 +1,7 @@
 package uz.otamurod.bts.orders.domain.model
 
+import uz.otamurod.bts.core.domain.model.Coordinates
+
 data class Order(
     val id: String,
     val number: String,

@@ -14,6 +14,14 @@ kotlin {
         implementation(libs.compose.material3)
         implementation(libs.compose.components.resources)
         implementation(libs.compose.uiToolingPreview)
+        implementation(libs.moko.permissions.core)
+        implementation(libs.moko.permissions.compose)
+        implementation(libs.moko.permissions.location)
+        implementation(libs.androidx.lifecycle.runtimeCompose)
+    }
+
+    sourceSets.commonTest.dependencies {
+        implementation(libs.kotlin.test)
     }
 }
 

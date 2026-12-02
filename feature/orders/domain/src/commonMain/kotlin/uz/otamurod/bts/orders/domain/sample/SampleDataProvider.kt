@@ -1,6 +1,6 @@
 package uz.otamurod.bts.orders.domain.sample
 
-import uz.otamurod.bts.orders.domain.model.Coordinates
+import uz.otamurod.bts.core.domain.model.Coordinates
 import uz.otamurod.bts.orders.domain.model.Order
 import uz.otamurod.bts.orders.domain.model.OrderStop
 
