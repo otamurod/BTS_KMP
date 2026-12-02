@@ -1,6 +1,8 @@
 rootProject.name = "BTS_KMP"
 
 pluginManagement {
+    includeBuild("buildlogic")
+
     repositories {
         google {
             mavenContent {
