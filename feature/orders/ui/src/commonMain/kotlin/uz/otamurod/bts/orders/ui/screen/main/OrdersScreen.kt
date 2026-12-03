@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -28,7 +27,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -47,6 +45,9 @@ import org.koin.compose.viewmodel.koinViewModel
 import uz.otamurod.bts.core.domain.interactor.InternetConnectionInteractorApi
 import uz.otamurod.bts.core.domain.model.Coordinates
 import uz.otamurod.bts.core.domain.model.LocationStatus
+import uz.otamurod.bts.core.ui.designsystem.BtsButton
+import uz.otamurod.bts.core.ui.designsystem.BtsLayout
+import uz.otamurod.bts.core.ui.designsystem.BtsTheme
 import uz.otamurod.bts.orders.domain.interactor.OrdersRankingHelper
 import uz.otamurod.bts.orders.domain.sample.SampleDataProvider
 import uz.otamurod.bts.orders.resources.Res
@@ -59,7 +60,6 @@ import uz.otamurod.bts.orders.ui.model.OrdersState
 import uz.otamurod.bts.orders.ui.screen.main.widgets.CenterMessageWidget
 import uz.otamurod.bts.orders.ui.screen.main.widgets.LocationNoticeWidget
 import uz.otamurod.bts.orders.ui.screen.main.widgets.OrderCardWidget
-import uz.otamurod.bts.orders.ui.screen.main.widgets.OrdersPalette
 import uz.otamurod.bts.orders.ui.screen.main.widgets.OrdersToolbarWidget
 import uz.otamurod.bts.orders.ui.screen.widgets.InternetConnectionNoticeWidget
 
@@ -167,7 +167,7 @@ private fun OrdersView(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.White),
+            .background(MaterialTheme.colorScheme.surface),
     ) {
         OrdersToolbarWidget(
             searchQuery = searchQuery,
@@ -184,12 +184,12 @@ private fun OrdersView(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(OrdersPalette.contentBackground),
+                .background(MaterialTheme.colorScheme.background),
         ) {
             when (state) {
                 OrdersState.Loading -> CircularProgressIndicator(
                     modifier = Modifier.align(Alignment.Center),
-                    color = OrdersPalette.green,
+                    color = MaterialTheme.colorScheme.primary,
                 )
 
                 OrdersState.Failed -> Column(
@@ -202,9 +202,7 @@ private fun OrdersView(
 
                     Spacer(modifier = Modifier.height(12.dp))
 
-                    Button(onClick = actions.onRetry) {
-                        Text(text = stringResource(Res.string.retry))
-                    }
+                    BtsButton(text = stringResource(Res.string.retry), onClick = actions.onRetry)
                 }
 
                 is OrdersState.Ready -> {
@@ -220,8 +218,8 @@ private fun OrdersView(
                         else -> LazyColumn(
                             modifier = Modifier.fillMaxSize(),
                             state = listState,
-                            contentPadding = PaddingValues(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(16.dp),
+                            contentPadding = PaddingValues(BtsLayout.large),
+                            verticalArrangement = Arrangement.spacedBy(BtsLayout.large),
                         ) {
                             items(state.orders, key = { it.id }) { order ->
                                 OrderCardWidget(
@@ -267,7 +265,7 @@ private val previewActions = OrdersScreenActions(
 @Preview(showBackground = true, widthDp = 375, heightDp = 730)
 @Composable
 private fun OrdersViewPreview() {
-    MaterialTheme {
+    BtsTheme {
         OrdersView(
             state = OrdersState.Ready(
                 orders = OrdersRankingHelper.rank(
@@ -287,7 +285,7 @@ private fun OrdersViewPreview() {
 @Preview(showBackground = true, widthDp = 375, heightDp = 730)
 @Composable
 private fun OrdersViewEmptyPreview() {
-    MaterialTheme {
+    BtsTheme {
         OrdersView(
             state = OrdersState.Ready(emptyList(), 0),
             locationStatus = LocationStatus.WaitingForFix,
@@ -301,7 +299,7 @@ private fun OrdersViewEmptyPreview() {
 @Preview(showBackground = true, widthDp = 375, heightDp = 730)
 @Composable
 private fun OrdersViewLoadingPreview() {
-    MaterialTheme {
+    BtsTheme {
         OrdersView(
             state = OrdersState.Loading,
             locationStatus = LocationStatus.WaitingForFix,
@@ -315,7 +313,7 @@ private fun OrdersViewLoadingPreview() {
 @Preview(showBackground = true, widthDp = 375, heightDp = 730)
 @Composable
 private fun OrdersViewErrorPreview() {
-    MaterialTheme {
+    BtsTheme {
         OrdersView(
             state = OrdersState.Failed,
             locationStatus = LocationStatus.WaitingForFix,

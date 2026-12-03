@@ -12,3 +12,4 @@
 **Technical**
 
 - BTS-1 Add Gradle convention plugins and configure Spotless<br>
+- BTS-6 Add core UI design system and refactor orders UI components<br>

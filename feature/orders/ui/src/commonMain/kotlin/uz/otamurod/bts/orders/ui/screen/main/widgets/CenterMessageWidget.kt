@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
+import uz.otamurod.bts.core.ui.designsystem.BtsTheme
 import uz.otamurod.bts.orders.resources.Res
 import uz.otamurod.bts.orders.resources.orders_empty
 
@@ -27,7 +28,7 @@ internal fun CenterMessageWidget(
     ) {
         Text(
             text = message,
-            color = OrdersPalette.secondaryText,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
@@ -35,7 +36,7 @@ internal fun CenterMessageWidget(
 @Preview(showBackground = true)
 @Composable
 private fun CenterMessageWidgetPreview() {
-    MaterialTheme {
+    BtsTheme {
         CenterMessageWidget(
             message = stringResource(Res.string.orders_empty),
         )

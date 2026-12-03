@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Color
 import android.graphics.PointF
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.toArgb
 import com.yandex.mapkit.Animation
 import com.yandex.mapkit.ScreenPoint
 import com.yandex.mapkit.ScreenRect
@@ -22,6 +23,7 @@ import com.yandex.mapkit.mapview.MapView
 import com.yandex.runtime.image.ImageProvider
 import java.lang.ref.WeakReference
 import uz.otamurod.bts.core.domain.model.Coordinates
+import uz.otamurod.bts.core.ui.designsystem.BtsColors
 import com.yandex.mapkit.map.Map as YandexMap
 
 internal class AndroidOrderMapView(
@@ -76,6 +78,7 @@ internal class AndroidOrderMapView(
     private var framedRoute = false
 
     init {
+        yandexMap.setMapStyle(OrderMapStyle.BASE)
         markers.zIndex = 1f
         pickupMarker.setDragListener(WeakReference(pickupDragListener))
         deliveryMarker.setDragListener(WeakReference(deliveryDragListener))
@@ -144,8 +147,8 @@ internal class AndroidOrderMapView(
 
         val target = coordinates.toPoint()
         val point = mapWindow.worldToScreen(target)
-        val horizontalMargin = width * EDGE_MARGIN
-        val verticalMargin = height * EDGE_MARGIN
+        val horizontalMargin = width * OrderMapStyle.EDGE_MARGIN
+        val verticalMargin = height * OrderMapStyle.EDGE_MARGIN
         if (point != null &&
             point.x in horizontalMargin..(width - horizontalMargin) &&
             point.y in verticalMargin..(height - verticalMargin)
@@ -169,11 +172,11 @@ internal class AndroidOrderMapView(
         val geometry = Polyline(coordinates.map(Coordinates::toPoint))
         val line = routeLine ?: yandexMap.mapObjects.addPolyline(geometry).apply {
             style = LineStyle()
-                .setStrokeWidth(5f)
+                .setStrokeWidth(OrderMapStyle.STROKE_WIDTH)
                 .setOutlineColor(Color.WHITE)
-                .setOutlineWidth(1f)
-            setPaletteColor(0, ROUTE_GREEN)
-            setPaletteColor(1, TRAVELED_ROUTE_COLOR)
+                .setOutlineWidth(OrderMapStyle.OUTLINE_WIDTH)
+            setPaletteColor(0, BtsColors.route.toArgb())
+            setPaletteColor(1, BtsColors.traveledRoute.toArgb())
             routeLine = this
         }
         line.geometry = geometry
@@ -184,9 +187,11 @@ internal class AndroidOrderMapView(
     private fun fitCamera(state: OrderMapState) {
         val width = mapWindow.width().toFloat()
         val height = mapWindow.height().toFloat()
-        val padding = 34f * resources.displayMetrics.density
+        val minimumPadding = 34f * resources.displayMetrics.density
+        val horizontalPadding = maxOf(minimumPadding, width * OrderMapStyle.FIT_MARGIN)
+        val verticalPadding = maxOf(minimumPadding, height * OrderMapStyle.FIT_MARGIN)
 
-        if (width <= 2 * padding || height <= 2 * padding) {
+        if (width <= 2 * horizontalPadding || height <= 2 * verticalPadding) {
             return
         }
 
@@ -195,6 +200,9 @@ internal class AndroidOrderMapView(
                 add(it.toPoint())
             }
             state.delivery?.let {
+                add(it.toPoint())
+            }
+            state.user?.let {
                 add(it.toPoint())
             }
 
@@ -218,10 +226,10 @@ internal class AndroidOrderMapView(
         }
 
         val focus = ScreenRect(
-            ScreenPoint(padding, padding),
+            ScreenPoint(horizontalPadding, verticalPadding),
             ScreenPoint(
-                width - padding,
-                height - padding,
+                width - horizontalPadding,
+                height - verticalPadding,
             ),
         )
 
@@ -249,7 +257,3 @@ internal class AndroidOrderMapView(
 }
 
 private fun Coordinates.toPoint() = Point(latitude, longitude)
-
-private const val EDGE_MARGIN = 0.12f
-private const val TRAVELED_ROUTE_COLOR = 0xFF687D99.toInt()
-private const val ROUTE_GREEN = 0xFF48AA50.toInt()

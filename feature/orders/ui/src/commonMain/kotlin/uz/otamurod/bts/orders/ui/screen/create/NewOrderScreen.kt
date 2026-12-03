@@ -15,7 +15,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.LifecycleStartEffect
@@ -23,18 +22,19 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import uz.otamurod.bts.core.domain.model.Coordinates
 import uz.otamurod.bts.core.domain.model.LocationStatus
+import uz.otamurod.bts.core.ui.designsystem.BtsTheme
 import uz.otamurod.bts.core.ui.map.OrderMap
 import uz.otamurod.bts.core.ui.map.OrderMapState
 import uz.otamurod.bts.core.ui.map.OrderMapStop
 import uz.otamurod.bts.orders.resources.Res
+import uz.otamurod.bts.orders.resources.create_order_title
 import uz.otamurod.bts.orders.resources.map_key_missing
 import uz.otamurod.bts.orders.resources.offline_create_pending
 import uz.otamurod.bts.orders.resources.offline_create_ready
 import uz.otamurod.bts.orders.ui.model.NewOrderState
 import uz.otamurod.bts.orders.ui.screen.create.widgets.NewOrderFormWidget
-import uz.otamurod.bts.orders.ui.screen.create.widgets.NewOrderToolbarWidget
-import uz.otamurod.bts.orders.ui.screen.main.widgets.OrdersPalette
 import uz.otamurod.bts.orders.ui.screen.widgets.InternetConnectionNoticeWidget
+import uz.otamurod.bts.orders.ui.screen.widgets.OrderBackToolbarWidget
 
 @Composable
 fun NewOrderScreen(
@@ -91,10 +91,10 @@ private fun NewOrderView(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(Color.White)
+            .background(MaterialTheme.colorScheme.surface)
             .imePadding(),
     ) {
-        NewOrderToolbarWidget(onBack = actions.onBack)
+        OrderBackToolbarWidget(title = stringResource(Res.string.create_order_title), onBack = actions.onBack)
 
         if (mapEnabled) {
             val offlineMessage = if (state.route == null) {
@@ -123,7 +123,7 @@ private fun NewOrderView(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
-                        .background(OrdersPalette.contentBackground),
+                        .background(MaterialTheme.colorScheme.background),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (mapEnabled) {
@@ -175,7 +175,7 @@ private class NewOrderActions(
 @Preview(showBackground = true, widthDp = 375, heightDp = 730)
 @Composable
 private fun NewOrderViewPreview() {
-    MaterialTheme {
+    BtsTheme {
         NewOrderView(
             state = NewOrderState(location = LocationStatus.PermissionDenied, awaitingPickupFix = false),
             mapEnabled = false,

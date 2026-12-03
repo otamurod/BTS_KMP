@@ -12,7 +12,10 @@ kotlin {
             api(project(":core:domain"))
             api(libs.compose.ui)
             implementation(libs.compose.runtime)
+            implementation(libs.compose.foundation)
+            implementation(libs.compose.material3)
             implementation(libs.compose.components.resources)
+            implementation(libs.compose.uiToolingPreview)
             implementation(libs.androidx.lifecycle.runtimeCompose)
         }
 
