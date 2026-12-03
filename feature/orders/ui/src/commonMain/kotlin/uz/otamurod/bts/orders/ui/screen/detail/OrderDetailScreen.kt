@@ -10,13 +10,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.LifecycleStartEffect
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import uz.otamurod.bts.core.domain.model.Coordinates
 import uz.otamurod.bts.core.domain.model.LocationStatus
+import uz.otamurod.bts.core.ui.designsystem.BtsTheme
 import uz.otamurod.bts.core.ui.map.OrderMap
 import uz.otamurod.bts.core.ui.map.OrderMapState
 import uz.otamurod.bts.orders.domain.sample.SampleDataProvider
@@ -25,13 +25,14 @@ import uz.otamurod.bts.orders.resources.back_to_orders
 import uz.otamurod.bts.orders.resources.offline_route_pending
 import uz.otamurod.bts.orders.resources.offline_route_visible
 import uz.otamurod.bts.orders.resources.order_not_found
+import uz.otamurod.bts.orders.resources.order_number
 import uz.otamurod.bts.orders.resources.orders_error
 import uz.otamurod.bts.orders.resources.retry
 import uz.otamurod.bts.orders.ui.model.OrderDetailState
 import uz.otamurod.bts.orders.ui.screen.detail.widgets.OrderDetailMessageWidget
 import uz.otamurod.bts.orders.ui.screen.detail.widgets.OrderDetailReadyWidget
-import uz.otamurod.bts.orders.ui.screen.detail.widgets.OrderDetailToolbarWidget
 import uz.otamurod.bts.orders.ui.screen.widgets.InternetConnectionNoticeWidget
+import uz.otamurod.bts.orders.ui.screen.widgets.OrderBackToolbarWidget
 
 /** Displays a saved order and its host-rendered map. */
 @Composable
@@ -87,10 +88,13 @@ private fun OrderDetailView(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.White),
+            .background(MaterialTheme.colorScheme.surface),
     ) {
-        OrderDetailToolbarWidget(
-            state = state,
+        OrderBackToolbarWidget(
+            title = when (state) {
+                is OrderDetailState.Ready -> stringResource(Res.string.order_number, state.order.number)
+                else -> ""
+            },
             onBack = actions.onBack,
         )
 
@@ -161,7 +165,7 @@ private class OrderDetailActions(
 @Preview(showBackground = true, widthDp = 375, heightDp = 812)
 @Composable
 private fun OrderDetailViewPreview() {
-    MaterialTheme {
+    BtsTheme {
         OrderDetailView(
             state = OrderDetailState.Ready(
                 SampleDataProvider().provide().first(),

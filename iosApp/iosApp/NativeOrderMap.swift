@@ -3,22 +3,24 @@ import UIKit
 import YandexMapsMobile
 
 final class NativeOrderMapFactory: NSObject, IosOrderMapFactory {
-    func makeOrderMap(pickupIcon: UIImage, deliveryIcon: UIImage, liveIcon: UIImage) -> any IosOrderMapApi {
-        NativeOrderMap(pickupIcon: pickupIcon, deliveryIcon: deliveryIcon, liveIcon: liveIcon)
+    func makeOrderMap(
+        pickupIcon: UIImage,
+        deliveryIcon: UIImage,
+        liveIcon: UIImage,
+        appearance: IosOrderMapAppearance
+    ) -> any IosOrderMapApi {
+        NativeOrderMap(pickupIcon: pickupIcon, deliveryIcon: deliveryIcon, liveIcon: liveIcon, appearance: appearance)
     }
 }
 
 private final class NativeOrderMap: UIView, IosOrderMapApi, YMKMapInputListener, YMKMapObjectDragListener {
-    private static let green = UIColor(red: 72 / 255, green: 170 / 255, blue: 80 / 255, alpha: 1)
-
-    private static let traveled = UIColor(red: 104 / 255, green: 125 / 255, blue: 153 / 255, alpha: 1)
-
     private let mapView = YMKMapView(frame: .zero)!
     private var map: YMKMap { mapView.mapWindow.map }
     private lazy var markers = map.mapObjects.add()
     private let pickupIcon: UIImage
     private let deliveryIcon: UIImage
     private let liveIcon: UIImage
+    private let appearance: IosOrderMapAppearance
     private lazy var pickupMarker = makeMarker(icon: pickupIcon, in: markers)
     private lazy var deliveryMarker = makeMarker(icon: deliveryIcon, in: markers, isPin: true)
     private lazy var userMarker = makeMarker(icon: liveIcon, in: markers)
@@ -37,14 +39,16 @@ private final class NativeOrderMap: UIView, IosOrderMapApi, YMKMapInputListener,
 
     var view: UIView { self }
 
-    init(pickupIcon: UIImage, deliveryIcon: UIImage, liveIcon: UIImage) {
+    init(pickupIcon: UIImage, deliveryIcon: UIImage, liveIcon: UIImage, appearance: IosOrderMapAppearance) {
         self.pickupIcon = pickupIcon
         self.deliveryIcon = deliveryIcon
         self.liveIcon = liveIcon
+        self.appearance = appearance
         super.init(frame: .zero)
         mapView.frame = bounds
         mapView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         addSubview(mapView)
+        map.setMapStyleWithStyle(appearance.baseStyle)
         map.addInputListener(with: self)
         markers.zIndex = 1
         userMarker.zIndex = 1
@@ -155,8 +159,8 @@ private final class NativeOrderMap: UIView, IosOrderMapApi, YMKMapInputListener,
         let width = Float(window.width())
         let height = Float(window.height())
         guard width > 0, height > 0 else { return }
-        let horizontalMargin = width * 0.12
-        let verticalMargin = height * 0.12
+        let horizontalMargin = width * appearance.edgeMargin
+        let verticalMargin = height * appearance.edgeMargin
         if let point = window.worldToScreen(withWorldPoint: target),
             (horizontalMargin...(width - horizontalMargin)).contains(point.x),
             (verticalMargin...(height - verticalMargin)).contains(point.y)
@@ -186,12 +190,12 @@ private final class NativeOrderMap: UIView, IosOrderMapApi, YMKMapInputListener,
         } else {
             line = map.mapObjects.addPolyline(with: geometry)
             let style = line.style
-            style.strokeWidth = 5
+            style.strokeWidth = appearance.strokeWidth
             style.outlineColor = .white
-            style.outlineWidth = 1
+            style.outlineWidth = appearance.outlineWidth
             line.style = style
-            line.setPaletteColorWithColorIndex(0, color: Self.green)
-            line.setPaletteColorWithColorIndex(1, color: Self.traveled)
+            line.setPaletteColorWithColorIndex(0, color: appearance.routeColor)
+            line.setPaletteColorWithColorIndex(1, color: appearance.traveledColor)
             routeLine = line
         }
         line.setStrokeColorsWithColors(
@@ -204,10 +208,11 @@ private final class NativeOrderMap: UIView, IosOrderMapApi, YMKMapInputListener,
     private func fitCamera() {
         let width = Float(mapView.mapWindow.width())
         let height = Float(mapView.mapWindow.height())
-        let padding: Float = 34
-        guard width > padding * 2, height > padding * 2 else { return }
+        let horizontalPadding = max(34, width * appearance.fitMargin)
+        let verticalPadding = max(34, height * appearance.fitMargin)
+        guard width > horizontalPadding * 2, height > verticalPadding * 2 else { return }
 
-        let points = [pickupPoint, deliveryPoint].compactMap { $0 } + routePoints + waypointPoints
+        let points = [pickupPoint, deliveryPoint, userPoint].compactMap { $0 } + routePoints + waypointPoints
         if points.count < 2 {
             let target = points.first?.yandexPoint ?? YMKPoint(latitude: 41.2995, longitude: 69.2401)
             map.move(with: YMKCameraPosition(target: target, zoom: points.isEmpty ? 12 : 16, azimuth: 0, tilt: 0))
@@ -215,8 +220,8 @@ private final class NativeOrderMap: UIView, IosOrderMapApi, YMKMapInputListener,
         }
 
         let focus = YMKScreenRect(
-            topLeft: YMKScreenPoint(x: padding, y: padding),
-            bottomRight: YMKScreenPoint(x: width - padding, y: height - padding)
+            topLeft: YMKScreenPoint(x: horizontalPadding, y: verticalPadding),
+            bottomRight: YMKScreenPoint(x: width - horizontalPadding, y: height - verticalPadding)
         )
 
         let position = map.cameraPosition(

@@ -29,6 +29,7 @@ import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
+import uz.otamurod.bts.core.ui.designsystem.BtsTheme
 import uz.otamurod.bts.orders.resources.Res
 import uz.otamurod.bts.orders.resources.connection_restored
 import uz.otamurod.bts.orders.resources.internet_settings
@@ -36,7 +37,6 @@ import uz.otamurod.bts.orders.resources.offline_enable_internet
 import uz.otamurod.bts.orders.resources.offline_enable_internet_ios
 import uz.otamurod.bts.orders.resources.offline_orders
 import uz.otamurod.bts.orders.resources.offline_title
-import uz.otamurod.bts.orders.ui.screen.main.widgets.OrdersPalette
 
 @Composable
 internal fun InternetConnectionNoticeWidget(
@@ -71,8 +71,8 @@ internal fun InternetConnectionNoticeWidget(
 
         showRestored -> Surface(
             modifier = modifier.fillMaxWidth(),
-            color = OrdersPalette.green.copy(alpha = 0.12f),
-            contentColor = MaterialTheme.colorScheme.onSurface,
+            color = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         ) {
             Text(
                 text = stringResource(Res.string.connection_restored),
@@ -95,8 +95,8 @@ private fun OfflineNotice(
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
     ) {
         Row(
             modifier = Modifier.padding(
@@ -148,7 +148,7 @@ private fun OfflineNotice(
 @Preview(showBackground = true, widthDp = 375)
 @Composable
 private fun OfflineNoticePreview() {
-    MaterialTheme {
+    BtsTheme {
         OfflineNotice(
             message = Res.string.offline_orders,
             onOpenSettings = {},

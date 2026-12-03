@@ -6,11 +6,13 @@ import kotlinx.serialization.Serializable
 
 @Immutable
 internal sealed interface OrdersRoute : NavKey {
-    @Serializable
-    data object Main : OrdersRoute
+    sealed interface Tab : OrdersRoute
 
     @Serializable
-    data object New : OrdersRoute
+    data object Main : Tab
+
+    @Serializable
+    data object New : Tab
 
     @Serializable
     data class Detail(val orderId: String) : OrdersRoute

@@ -8,25 +8,23 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import uz.otamurod.bts.core.domain.model.LocationStatus
+import uz.otamurod.bts.core.ui.designsystem.BtsButton
+import uz.otamurod.bts.core.ui.designsystem.BtsLayout
+import uz.otamurod.bts.core.ui.designsystem.BtsTextField
+import uz.otamurod.bts.core.ui.designsystem.BtsTheme
 import uz.otamurod.bts.core.ui.map.OrderMapStop
 import uz.otamurod.bts.orders.resources.Res
 import uz.otamurod.bts.orders.resources.address_required
@@ -43,7 +41,6 @@ import uz.otamurod.bts.orders.ui.model.NewOrderAddress
 import uz.otamurod.bts.orders.ui.model.NewOrderError
 import uz.otamurod.bts.orders.ui.model.NewOrderState
 import uz.otamurod.bts.orders.ui.screen.main.widgets.LocationNoticeWidget
-import uz.otamurod.bts.orders.ui.screen.main.widgets.OrdersPalette
 
 @Composable
 internal fun NewOrderFormWidget(
@@ -63,15 +60,15 @@ internal fun NewOrderFormWidget(
             .fillMaxWidth()
             .heightIn(max = maxHeight)
             .background(
-                color = Color.White,
-                shape = RoundedCornerShape(
-                    topStart = 16.dp,
-                    topEnd = 16.dp,
-                ),
+                color = MaterialTheme.colorScheme.surface,
+                shape = BtsLayout.sheetShape,
             )
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 22.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+            .padding(
+                horizontal = BtsLayout.extraLarge,
+                vertical = BtsLayout.extraLarge,
+            ),
+        verticalArrangement = Arrangement.spacedBy(BtsLayout.medium),
     ) {
         when (state.location) {
             LocationStatus.PermissionRequired, LocationStatus.PermissionDenied -> {
@@ -122,24 +119,15 @@ internal fun NewOrderFormWidget(
             )
         }
 
-        Button(
-            onClick = onConfirm,
-            enabled = enabled && (!state.isOffline || state.route != null),
-            colors = ButtonDefaults.buttonColors(containerColor = OrdersPalette.green),
-            shape = RoundedCornerShape(14.dp),
+        BtsButton(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 48.dp),
-        ) {
-            if (state.saving) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(20.dp),
-                    strokeWidth = 2.dp,
-                )
-            } else {
-                Text(text = stringResource(Res.string.confirm_order))
-            }
-        }
+                .padding(top = BtsLayout.medium),
+            text = stringResource(Res.string.confirm_order),
+            onClick = onConfirm,
+            enabled = enabled && (!state.isOffline || state.route != null),
+            busy = state.saving,
+        )
     }
 }
 
@@ -152,20 +140,26 @@ private fun AddressField(
     onRetry: () -> Unit,
     loading: Boolean = false,
 ) {
-    OutlinedTextField(
-        value = field.text,
-        onValueChange = onEdit,
-        label = {
-            Text(stringResource(label))
-        },
-        trailingIcon = if (loading || field.loading) {
+    val errorMessage = field.error?.let {
+        stringResource(
+            when (it) {
+                AddressError.REQUIRED -> Res.string.address_required
+                AddressError.UNRESOLVED -> Res.string.address_unresolved
+            },
+        )
+    }
+
+    val trailing: (@Composable () -> Unit)? = when {
+        loading || field.loading -> {
             {
                 CircularProgressIndicator(
                     modifier = Modifier.size(18.dp),
                     strokeWidth = 2.dp,
                 )
             }
-        } else if (field.error == AddressError.UNRESOLVED) {
+        }
+
+        field.error == AddressError.UNRESOLVED -> {
             {
                 TextButton(
                     onClick = onRetry,
@@ -174,40 +168,26 @@ private fun AddressField(
                     Text(text = stringResource(Res.string.retry))
                 }
             }
-        } else {
-            null
-        },
-        supportingText = field.error?.let {
-            {
-                Text(
-                    stringResource(
-                        if (it ==
-                            AddressError.REQUIRED
-                        ) {
-                            Res.string.address_required
-                        } else {
-                            Res.string.address_unresolved
-                        },
-                    ),
-                )
-            }
-        },
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = OrdersPalette.green,
-            unfocusedBorderColor = OrdersPalette.green,
-        ),
-        shape = RoundedCornerShape(14.dp),
-        isError = field.error != null,
+        }
+
+        else -> null
+    }
+
+    BtsTextField(
+        value = field.text,
+        onValueChange = onEdit,
+        label = stringResource(label),
+        accentBorder = true,
         enabled = enabled,
-        singleLine = true,
-        modifier = Modifier.fillMaxWidth(),
+        errorMessage = errorMessage,
+        trailing = trailing,
     )
 }
 
-@Preview(showBackground = true, widthDp = 375)
+@Preview(showBackground = false, widthDp = 375)
 @Composable
 private fun NewOrderFormWidgetPreview() {
-    MaterialTheme {
+    BtsTheme {
         NewOrderFormWidget(
             state = NewOrderState(),
             mapEnabled = true,

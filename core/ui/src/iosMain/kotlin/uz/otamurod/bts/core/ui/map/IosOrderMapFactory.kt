@@ -1,5 +1,6 @@
 package uz.otamurod.bts.core.ui.map
 
+import platform.UIKit.UIColor
 import platform.UIKit.UIImage
 import platform.UIKit.UIView
 
@@ -9,8 +10,20 @@ fun interface IosOrderMapFactory {
         pickupIcon: UIImage,
         deliveryIcon: UIImage,
         liveIcon: UIImage,
+        appearance: IosOrderMapAppearance,
     ): IosOrderMapApi
 }
+
+/** Shared display settings for the native base map and route line. */
+data class IosOrderMapAppearance(
+    val baseStyle: String,
+    val routeColor: UIColor,
+    val traveledColor: UIColor,
+    val strokeWidth: Float,
+    val outlineWidth: Float,
+    val edgeMargin: Float,
+    val fitMargin: Float,
+)
 
 /**
  * Presents order routes and markers in a native iOS map view.

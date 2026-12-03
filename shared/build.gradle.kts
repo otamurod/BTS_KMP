@@ -39,6 +39,7 @@ kotlin {
             implementation(project(":data:database"))
             implementation(project(":feature:orders:data"))
             implementation(project(":feature:orders:ui"))
+            implementation(project(":core:ui"))
             implementation(project(":core:data"))
 
             implementation(libs.koin.core)
