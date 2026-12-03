@@ -5,9 +5,22 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asSkiaBitmap
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.viewinterop.UIKitInteropInteractionMode
 import androidx.compose.ui.viewinterop.UIKitInteropProperties
 import androidx.compose.ui.viewinterop.UIKitView
+import kotlinx.cinterop.BetaInteropApi
+import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.addressOf
+import kotlinx.cinterop.usePinned
+import org.jetbrains.skia.EncodedImageFormat
+import org.jetbrains.skia.Image
+import org.jetbrains.skia.impl.use
+import platform.Foundation.NSData
+import platform.Foundation.create
+import platform.UIKit.UIImage
 import uz.otamurod.bts.core.domain.model.Coordinates
 
 private val LocalIosOrderMapFactory = staticCompositionLocalOf<IosOrderMapFactory> {
@@ -29,13 +42,21 @@ fun ProvideIosOrderMapFactory(
 @Composable
 internal actual fun NativeOrderMap(
     state: OrderMapState,
+    icons: OrderMapIcons,
     modifier: Modifier,
+    onStopMoved: ((OrderMapStop, Coordinates) -> Unit)?,
     onWaypointAdded: (Coordinates) -> Unit,
 ) {
     @Suppress("ExplicitDependencies")
     val factory = LocalIosOrderMapFactory.current
-    val map = remember(factory) {
-        factory.makeOrderMap()
+    val scale = LocalDensity.current.density.toDouble()
+
+    val map = remember(factory, icons, scale) {
+        factory.makeOrderMap(
+            pickupIcon = icons.pickup.toUIImage(scale),
+            deliveryIcon = icons.delivery.toUIImage(scale),
+            liveIcon = icons.live.toUIImage(scale),
+        )
     }
 
     UIKitView(
@@ -46,16 +67,42 @@ internal actual fun NativeOrderMap(
         ),
         update = {
             map.render(
-                pickup = state.pickup.toIosPoint(),
-                delivery = state.delivery.toIosPoint(),
+                pickup = state.pickup?.toIosPoint(),
+                delivery = state.delivery?.toIosPoint(),
                 user = state.user?.toIosPoint(),
                 route = state.route.map(Coordinates::toIosPoint),
                 completedSegments = state.completedSegments,
                 waypoints = state.waypoints.map(Coordinates::toIosPoint),
-                onWaypointAdded = { onWaypointAdded(Coordinates(it.latitude, it.longitude)) },
+                onStopMoved = onStopMoved?.let { move ->
+                    { stop, point ->
+                        move(
+                            stop,
+                            Coordinates(point.latitude, point.longitude),
+                        )
+                    }
+                },
+                onWaypointAdded = {
+                    onWaypointAdded(Coordinates(it.latitude, it.longitude))
+                },
             )
         },
     )
 }
 
 private fun Coordinates.toIosPoint() = IosMapPoint(latitude, longitude)
+
+@OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
+private fun ImageBitmap.toUIImage(scale: Double): UIImage {
+    val bytes = Image.makeFromBitmap(asSkiaBitmap()).use { image ->
+        checkNotNull(image.encodeToData(EncodedImageFormat.PNG)).use { it.bytes }
+    }
+
+    val data = bytes.usePinned {
+        NSData.create(
+            bytes = it.addressOf(0),
+            length = bytes.size.toULong(),
+        )
+    }
+
+    return checkNotNull(UIImage.imageWithData(data, scale))
+}

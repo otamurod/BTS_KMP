@@ -12,6 +12,7 @@ kotlin {
             api(project(":core:domain"))
             api(libs.compose.ui)
             implementation(libs.compose.runtime)
+            implementation(libs.compose.components.resources)
             implementation(libs.androidx.lifecycle.runtimeCompose)
         }
 
@@ -20,4 +21,8 @@ kotlin {
             implementation(libs.yandex.mapkit)
         }
     }
+}
+
+compose.resources {
+    packageOfResClass = "uz.otamurod.bts.core.ui.resources"
 }

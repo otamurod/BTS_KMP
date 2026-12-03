@@ -52,5 +52,11 @@ class OrdersInteractorTest {
         override fun observeOrder(id: String): Flow<Order?> = flowOf(orders.firstOrNull { it.id == id })
 
         override suspend fun insert(order: Order) = Unit
+
+        override suspend fun create(
+            pickup: OrderStop,
+            delivery: OrderStop,
+            distanceMeters: Int,
+        ) = error("Unexpected order creation")
     }
 }

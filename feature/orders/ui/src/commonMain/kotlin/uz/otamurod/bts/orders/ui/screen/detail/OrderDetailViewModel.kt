@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import uz.otamurod.bts.core.domain.interactor.DrivingRouteInteractorApi
+import uz.otamurod.bts.core.domain.interactor.InternetConnectionInteractorApi
 import uz.otamurod.bts.core.domain.interactor.LocationInteractorApi
 import uz.otamurod.bts.core.domain.model.Coordinates
 import uz.otamurod.bts.core.domain.model.LocationStatus
@@ -28,6 +29,7 @@ class OrderDetailViewModel(
     private val interactor: OrdersInteractorApi,
     private val locationInteractor: LocationInteractorApi,
     private val drivingRouteInteractor: DrivingRouteInteractorApi,
+    private val connection: InternetConnectionInteractorApi,
 ) : ViewModel() {
     var state by mutableStateOf<OrderDetailState>(OrderDetailState.Loading)
         private set
@@ -45,6 +47,9 @@ class OrderDetailViewModel(
         private set
 
     internal var routeFailed by mutableStateOf(false)
+        private set
+
+    internal var isOffline by mutableStateOf(false)
         private set
 
     private val deviceFix = MutableStateFlow<Coordinates?>(null)
@@ -175,6 +180,19 @@ class OrderDetailViewModel(
         }
 
         foregroundJob = viewModelScope.launch {
+            if (mapEnabled) {
+                launch {
+                    connection.observe().collect { online ->
+                        isOffline = !online
+                        if (online) {
+                            startRouting(order, force = routeFailed)
+                        } else {
+                            routingJob?.cancel()
+                        }
+                    }
+                }
+            }
+
             locationInteractor.observe().collect { status ->
                 locationStatus = if (status == LocationStatus.PermissionRequired) {
                     // The list screen requests location permission on first entry.
@@ -188,9 +206,6 @@ class OrderDetailViewModel(
                 deviceFix.value = fix
             }
         }
-        if (mapEnabled) {
-            startRouting(order)
-        }
     }
 
     private fun stopMapWork() {
@@ -202,7 +217,13 @@ class OrderDetailViewModel(
         locationStatus = LocationStatus.WaitingForFix
     }
 
+    /**
+     * Keeps the displayed route while requesting a path from the live fix through pending stops.
+     * A result replaces the route only if its request still applies.
+     */
     private fun startRouting(order: Order, force: Boolean = false) {
+        if (isOffline) return
+
         routingJob?.cancel()
         routingJob = viewModelScope.launch {
             var forceRequest = force
@@ -212,6 +233,9 @@ class OrderDetailViewModel(
                 if (arrived || !shouldRequest) return@collect
 
                 val pendingStops = stops(order).drop(nextStopIndex)
+                /*
+                 * Keep the road already covered so a reroute only replaces the path ahead.
+                 */
                 val history = (completedRoute() + offRouteTrace).withoutAdjacentDuplicates()
                 val origin = fix ?: history.lastOrNull() ?: order.pickup.coordinates
                 val remaining = pendingStops.dropWhile { it == origin }
@@ -278,6 +302,9 @@ class OrderDetailViewModel(
         history: List<Coordinates>,
         requestedFix: Coordinates?,
     ) {
+        /*
+         * Retain fixes recorded after the request in case the replacement route still misses them.
+         */
         val traceEnd = offRouteTrace.indexOfLast { it == requestedFix }
         val recentTrace = offRouteTrace.drop(traceEnd + 1)
         val progress = RouteProgress(candidate)
@@ -301,6 +328,9 @@ class OrderDetailViewModel(
 
     private fun showProgress(progress: RouteProgress) {
         val traveled = traveledPrefix + progress.completed()
+        /*
+         * Both pieces share the split point. Keep it once so segment coloring stays aligned.
+         */
         route = traveled + progress.remaining().drop(1)
         completedSegments = traveled.lastIndex
     }

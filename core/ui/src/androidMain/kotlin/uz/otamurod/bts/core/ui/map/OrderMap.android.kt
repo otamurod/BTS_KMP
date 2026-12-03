@@ -8,12 +8,14 @@ import uz.otamurod.bts.core.domain.model.Coordinates
 @Composable
 internal actual fun NativeOrderMap(
     state: OrderMapState,
+    icons: OrderMapIcons,
     modifier: Modifier,
+    onStopMoved: ((OrderMapStop, Coordinates) -> Unit)?,
     onWaypointAdded: (Coordinates) -> Unit,
 ) {
     AndroidView(
         factory = { context ->
-            AndroidOrderMapView(context).apply {
+            AndroidOrderMapView(context, icons).apply {
                 onStart()
             }
         },
@@ -25,6 +27,7 @@ internal actual fun NativeOrderMap(
         },
         update = { view ->
             view.onWaypointAdded = onWaypointAdded
+            view.onStopMoved = onStopMoved
             view.render(state)
         },
     )

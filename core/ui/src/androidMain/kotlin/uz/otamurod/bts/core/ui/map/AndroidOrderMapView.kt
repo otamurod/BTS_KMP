@@ -1,12 +1,9 @@
 package uz.otamurod.bts.core.ui.map
 
 import android.content.Context
-import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.Paint
-import android.graphics.Path
 import android.graphics.PointF
-import androidx.core.graphics.createBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import com.yandex.mapkit.Animation
 import com.yandex.mapkit.ScreenPoint
 import com.yandex.mapkit.ScreenRect
@@ -17,6 +14,8 @@ import com.yandex.mapkit.map.CameraPosition
 import com.yandex.mapkit.map.IconStyle
 import com.yandex.mapkit.map.InputListener
 import com.yandex.mapkit.map.LineStyle
+import com.yandex.mapkit.map.MapObject
+import com.yandex.mapkit.map.MapObjectDragListener
 import com.yandex.mapkit.map.PlacemarkMapObject
 import com.yandex.mapkit.map.PolylineMapObject
 import com.yandex.mapkit.mapview.MapView
@@ -25,31 +24,46 @@ import java.lang.ref.WeakReference
 import uz.otamurod.bts.core.domain.model.Coordinates
 import com.yandex.mapkit.map.Map as YandexMap
 
-internal class AndroidOrderMapView(context: Context) : MapView(context) {
+internal class AndroidOrderMapView(
+    context: Context,
+    icons: OrderMapIcons,
+) : MapView(context) {
     private val yandexMap = mapWindow.map
     private val markers = yandexMap.mapObjects.addCollection()
+    private val deliveryIcon = ImageProvider.fromBitmap(icons.delivery.asAndroidBitmap())
+    private val pinStyle = IconStyle().setAnchor(PointF(0.5f, 1f))
 
     private val pickupMarker = markers.addPlacemark().apply {
-        setIcon(
-            markerImage(context, MarkerKind.PICKUP),
-        )
+        setIcon(ImageProvider.fromBitmap(icons.pickup.asAndroidBitmap()))
     }
 
     private val deliveryMarker = markers.addPlacemark().apply {
-        setIcon(
-            markerImage(context, MarkerKind.DELIVERY),
-            IconStyle().setAnchor(PointF(0.5f, 1f)),
-        )
+        setIcon(deliveryIcon, pinStyle)
     }
 
     private val userMarker = markers.addPlacemark().apply {
-        setIcon(markerImage(context, MarkerKind.USER))
+        setIcon(ImageProvider.fromBitmap(icons.live.asAndroidBitmap()))
         zIndex = 1f
         isVisible = false
     }
 
     private val waypointMarkers = markers.addCollection()
     private var routeLine: PolylineMapObject? = null
+    var onStopMoved: ((OrderMapStop, Coordinates) -> Unit)? = null
+    private val pickupDragListener = stopDragListener(OrderMapStop.PICKUP)
+    private val deliveryDragListener = stopDragListener(OrderMapStop.DELIVERY)
+
+    private fun stopDragListener(stop: OrderMapStop) = object : MapObjectDragListener {
+        override fun onMapObjectDragStart(mapObject: MapObject) = Unit
+
+        override fun onMapObjectDrag(mapObject: MapObject, point: Point) = Unit
+
+        override fun onMapObjectDragEnd(mapObject: MapObject) {
+            val point = (mapObject as PlacemarkMapObject).geometry
+            onStopMoved?.invoke(stop, Coordinates(point.latitude, point.longitude))
+        }
+    }
+
     var onWaypointAdded: (Coordinates) -> Unit = {}
     private val inputListener = object : InputListener {
         override fun onMapTap(map: YandexMap, point: Point) = Unit
@@ -63,6 +77,8 @@ internal class AndroidOrderMapView(context: Context) : MapView(context) {
 
     init {
         markers.zIndex = 1f
+        pickupMarker.setDragListener(WeakReference(pickupDragListener))
+        deliveryMarker.setDragListener(WeakReference(deliveryDragListener))
         yandexMap.addInputListener(weakInputListener)
         addOnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
             if (right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop) {
@@ -73,19 +89,24 @@ internal class AndroidOrderMapView(context: Context) : MapView(context) {
 
     fun releaseInput() {
         yandexMap.removeInputListener(weakInputListener)
+        pickupMarker.setDragListener(null)
+        deliveryMarker.setDragListener(null)
     }
 
     fun render(state: OrderMapState) {
         val old = previous
         previous = state
 
-        if (old?.pickup != state.pickup) {
-            pickupMarker.geometry = state.pickup.toPoint()
+        if (old == null || old.pickup != state.pickup) {
+            pickupMarker.showAt(state.pickup)
         }
 
-        if (old?.delivery != state.delivery) {
-            deliveryMarker.geometry = state.delivery.toPoint()
+        if (old == null || old.delivery != state.delivery) {
+            deliveryMarker.showAt(state.delivery)
         }
+
+        pickupMarker.isDraggable = onStopMoved != null
+        deliveryMarker.isDraggable = onStopMoved != null
 
         userMarker.showAt(state.user)
 
@@ -98,7 +119,7 @@ internal class AndroidOrderMapView(context: Context) : MapView(context) {
             for (point in state.waypoints) {
                 waypointMarkers.addPlacemark().apply {
                     geometry = point.toPoint()
-                    setIcon(markerImage(context, MarkerKind.DELIVERY), IconStyle().setAnchor(PointF(0.5f, 1f)))
+                    setIcon(deliveryIcon, pinStyle)
                 }
             }
         }
@@ -170,10 +191,30 @@ internal class AndroidOrderMapView(context: Context) : MapView(context) {
         }
 
         val points = buildList {
-            add(state.pickup.toPoint())
-            add(state.delivery.toPoint())
+            state.pickup?.let {
+                add(it.toPoint())
+            }
+            state.delivery?.let {
+                add(it.toPoint())
+            }
+
             addAll(state.route.map(Coordinates::toPoint))
             addAll(state.waypoints.map(Coordinates::toPoint))
+        }
+
+        if (points.size < 2) {
+            val target = points.firstOrNull() ?: Point(41.2995, 69.2401)
+            val zoom = if (points.isEmpty()) 12f else 16f
+            yandexMap.move(
+                CameraPosition(
+                    target,
+                    zoom,
+                    0f,
+                    0f,
+                ),
+            )
+
+            return
         }
 
         val focus = ScreenRect(
@@ -208,63 +249,6 @@ internal class AndroidOrderMapView(context: Context) : MapView(context) {
 }
 
 private fun Coordinates.toPoint() = Point(latitude, longitude)
-
-private enum class MarkerKind {
-    PICKUP,
-    DELIVERY,
-    USER,
-}
-
-private fun markerImage(
-    context: Context,
-    kind: MarkerKind,
-): ImageProvider {
-    val scale = context.resources.displayMetrics.density
-    val size = (30 * scale).toInt()
-    val bitmap = createBitmap(size, size)
-    val canvas = Canvas(bitmap)
-
-    canvas.scale(scale, scale)
-
-    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-
-    when (kind) {
-        MarkerKind.PICKUP -> {
-            paint.color = Color.LTGRAY
-            canvas.drawCircle(15f, 15f, 9f, paint)
-            paint.color = Color.WHITE
-            canvas.drawCircle(15f, 15f, 7f, paint)
-            paint.color = ROUTE_GREEN
-            canvas.drawCircle(15f, 15f, 3f, paint)
-        }
-
-        MarkerKind.DELIVERY -> {
-            val pin = Path().apply {
-                moveTo(15f, 29f)
-                cubicTo(12f, 26f, 4f, 19f, 4f, 12f)
-                cubicTo(4f, -2f, 26f, -2f, 26f, 12f)
-                cubicTo(26f, 19f, 18f, 26f, 15f, 29f)
-                close()
-            }
-
-            paint.color = ROUTE_GREEN
-            canvas.drawPath(pin, paint)
-            paint.color = Color.WHITE
-            canvas.drawCircle(15f, 12f, 5f, paint)
-        }
-
-        MarkerKind.USER -> {
-            paint.color = 0x44366DE8
-            canvas.drawCircle(15f, 15f, 15f, paint)
-            paint.color = Color.WHITE
-            canvas.drawCircle(15f, 15f, 8f, paint)
-            paint.color = 0xFF366DE8.toInt()
-            canvas.drawCircle(15f, 15f, 6f, paint)
-        }
-    }
-
-    return ImageProvider.fromBitmap(bitmap)
-}
 
 private const val EDGE_MARGIN = 0.12f
 private const val TRAVELED_ROUTE_COLOR = 0xFF687D99.toInt()

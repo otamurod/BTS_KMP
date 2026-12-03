@@ -11,6 +11,10 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.BottomAppBar
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -38,6 +42,8 @@ fun OrdersNavigation(mapEnabled: Boolean) {
         OrdersRoute.Main,
     )
 
+    var resetOrdersSearch by rememberSaveable { mutableStateOf(false) }
+
     NavDisplay(
         backStack = backStack,
         onBack = {
@@ -59,6 +65,8 @@ fun OrdersNavigation(mapEnabled: Boolean) {
                     },
                 ) {
                     OrdersScreen(
+                        resetSearch = resetOrdersSearch,
+                        onSearchReset = { resetOrdersSearch = false },
                         onOrderClick = {
                             backStack.add(OrdersRoute.Detail(it))
                         },
@@ -73,7 +81,14 @@ fun OrdersNavigation(mapEnabled: Boolean) {
                     },
                     onSelectNew = {},
                 ) {
-                    NewOrderScreen()
+                    NewOrderScreen(
+                        mapEnabled = mapEnabled,
+                        onBack = { backStack.removeAt(backStack.lastIndex) },
+                        onCreated = {
+                            resetOrdersSearch = true
+                            backStack.removeAt(backStack.lastIndex)
+                        },
+                    )
                 }
             }
             entry<OrdersRoute.Detail> { route ->

@@ -23,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -32,6 +33,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.icerock.moko.permissions.DeniedAlwaysException
 import dev.icerock.moko.permissions.DeniedException
 import dev.icerock.moko.permissions.Permission
@@ -40,12 +42,15 @@ import dev.icerock.moko.permissions.compose.rememberPermissionsControllerFactory
 import dev.icerock.moko.permissions.location.LOCATION
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
+import uz.otamurod.bts.core.domain.interactor.InternetConnectionInteractorApi
 import uz.otamurod.bts.core.domain.model.Coordinates
 import uz.otamurod.bts.core.domain.model.LocationStatus
 import uz.otamurod.bts.orders.domain.interactor.OrdersRankingHelper
 import uz.otamurod.bts.orders.domain.sample.SampleDataProvider
 import uz.otamurod.bts.orders.resources.Res
+import uz.otamurod.bts.orders.resources.offline_orders
 import uz.otamurod.bts.orders.resources.orders_empty
 import uz.otamurod.bts.orders.resources.orders_error
 import uz.otamurod.bts.orders.resources.orders_no_results
@@ -56,12 +61,20 @@ import uz.otamurod.bts.orders.ui.screen.main.widgets.LocationNoticeWidget
 import uz.otamurod.bts.orders.ui.screen.main.widgets.OrderCardWidget
 import uz.otamurod.bts.orders.ui.screen.main.widgets.OrdersPalette
 import uz.otamurod.bts.orders.ui.screen.main.widgets.OrdersToolbarWidget
+import uz.otamurod.bts.orders.ui.screen.widgets.InternetConnectionNoticeWidget
 
 @Composable
 fun OrdersScreen(
     onOrderClick: (String) -> Unit,
+    resetSearch: Boolean = false,
+    onSearchReset: () -> Unit = {},
     viewModel: OrdersViewModel = koinViewModel(),
 ) {
+    val connection = koinInject<InternetConnectionInteractorApi>()
+    val isOnline by remember(connection) {
+        connection.observe()
+    }.collectAsStateWithLifecycle(initialValue = true)
+
     val permissionsFactory = rememberPermissionsControllerFactory()
     val permissionsController = remember(permissionsFactory) {
         permissionsFactory.createPermissionsController()
@@ -70,6 +83,14 @@ fun OrdersScreen(
     var permissionRequested by rememberSaveable { mutableStateOf(false) }
 
     BindEffect(permissionsController)
+
+    val currentOnSearchReset by rememberUpdatedState(onSearchReset)
+    LaunchedEffect(resetSearch) {
+        if (resetSearch) {
+            viewModel.showSearch(false)
+            currentOnSearchReset()
+        }
+    }
 
     DisposableEffect(viewModel) {
         viewModel.startLocation()
@@ -113,6 +134,7 @@ fun OrdersScreen(
         locationStatus = viewModel.locationStatus,
         searchQuery = viewModel.searchQuery,
         isSearchVisible = viewModel.isSearchVisible,
+        isOffline = !isOnline,
         actions = OrdersScreenActions(
             onOrderClick = onOrderClick,
             onSearchClick = {
@@ -137,6 +159,7 @@ private fun OrdersView(
     locationStatus: LocationStatus,
     searchQuery: String,
     isSearchVisible: Boolean,
+    isOffline: Boolean = false,
     actions: OrdersScreenActions,
 ) {
     val listState = rememberLazyListState()
@@ -151,6 +174,11 @@ private fun OrdersView(
             isSearchVisible = isSearchVisible,
             onSearchClick = actions.onSearchClick,
             onQueryChange = actions.onQueryChange,
+        )
+
+        InternetConnectionNoticeWidget(
+            isOffline = isOffline,
+            message = Res.string.offline_orders,
         )
 
         Box(

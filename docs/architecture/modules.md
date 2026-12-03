@@ -9,8 +9,9 @@ application.
 |---------|-------------------------|----------------------------------------------------------------------------------------------------|
 | App     | `androidApp`            | Android application host and `Application`-scoped Koin startup.                                    |
 | App     | `shared`                | Compose Multiplatform entry point, shared app wiring, and iOS framework entry point.               |
-| Core    | `core/domain`           | Cross-feature pure value types such as coordinates.                                                |
-| Core    | `core/infrastructure`   | Native foreground location adapters and platform location DI.                                      |
+| Core    | `core/domain`           | Geographic models and location, driving route, and geocoding contracts.                                                |
+| Core | `core/data` | Native location, routing, and geocoding adapters with Koin bindings. |
+| Core | `core/ui` | Native map view adapters and shared marker artwork. |
 | Data    | `data/database`         | Room database, entities, DAOs, schemas, platform builders, and database DI.                        |
 | Feature | `feature/orders/domain` | Order models and `OrdersInteractorApi` and `OrdersRepositoryApi` contracts.                        |
 | Feature | `feature/orders/data`   | Room data source, mappers, repository and interactor implementations, sample seeding, and data DI. |
@@ -27,7 +28,8 @@ androidApp / iosApp
        ├── feature/orders/ui ──► feature/orders/domain ──► core/domain
        ├── feature/orders/data ──► feature/orders/domain
        │                         └── data/database
-       ├── core/infrastructure ──► core/domain
+       ├── core/data ──► core/domain
+       ├── core/ui ──► core/domain
        └── data/database
 ```
 
@@ -70,7 +72,7 @@ The root Koin setup includes:
 - `databaseModule`, with Android and iOS actual implementations.
 - `locationModule`, with Android and iOS native foreground location implementations.
 - `ordersDataModule`, which includes data source, repository, and interactor modules.
-- `ordersUiModule`, which registers `OrdersViewModel` and `OrderDetailViewModel`.
+- `ordersUiModule`, which registers the list, detail, and creation ViewModels.
 
 Implementations remain internal where they cross only within their feature module. Public boundaries use `*Api`
 contracts.
