@@ -1,0 +1,23 @@
+plugins {
+    id("bts.kmp.compose.library")
+}
+
+kotlin {
+    android {
+        namespace = "uz.otamurod.bts.core.ui"
+    }
+
+    sourceSets {
+        commonMain.dependencies {
+            api(project(":core:domain"))
+            api(libs.compose.ui)
+            implementation(libs.compose.runtime)
+            implementation(libs.androidx.lifecycle.runtimeCompose)
+        }
+
+        androidMain.dependencies {
+            implementation(libs.androidx.core.ktx)
+            implementation(libs.yandex.mapkit)
+        }
+    }
+}
