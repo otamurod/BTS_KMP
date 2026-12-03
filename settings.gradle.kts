@@ -34,7 +34,8 @@ include(":shared")
 
 include(
     ":core:domain",
-    ":core:infrastructure",
+    ":core:data",
+    ":core:ui",
     ":data:database",
     ":feature:orders:domain",
     ":feature:orders:data",

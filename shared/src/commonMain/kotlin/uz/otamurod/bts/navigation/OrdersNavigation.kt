@@ -32,7 +32,7 @@ import uz.otamurod.bts.resources.tab_new_order
 
 @Suppress("ModifierRequired")
 @Composable
-fun OrdersNavigation() {
+fun OrdersNavigation(mapEnabled: Boolean) {
     val backStack = rememberNavBackStack(
         configuration = routeSerializers,
         OrdersRoute.Main,
@@ -84,6 +84,7 @@ fun OrdersNavigation() {
                 ) {
                     OrderDetailScreen(
                         orderId = route.orderId,
+                        mapEnabled = mapEnabled,
                         onBack = {
                             backStack.removeAt(backStack.lastIndex)
                         },

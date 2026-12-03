@@ -15,7 +15,10 @@
     <string name="new_order_pending">Xarita va manzil tanlash tez orada qo‘shiladi</string>
     <string name="order_not_found">Buyurtma topilmadi</string>
     <string name="back_to_orders">Buyurtmalarga qaytish</string>
-    <string name="map_pending">Xarita tez orada qo‘shiladi</string>
+    <string name="map_key_missing">Xarita hali sozlanmagan</string>
+    <string name="route_error">Marshrutni yuklab bo‘lmadi</string>
+    <string name="pickup_address">Jo‘natish manzili</string>
+    <string name="delivery_address">Yetkazish manzili</string>
     <string name="location_denied">Joylashuvga ruxsat berilmagan</string>
     <string name="location_disabled">Joylashuv xizmati o‘chiq</string>
     <string name="settings">Sozlamalar</string>

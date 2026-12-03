@@ -9,6 +9,7 @@ kotlin {
 
     sourceSets.commonMain.dependencies {
         implementation(project(":feature:orders:domain"))
+        implementation(project(":core:ui"))
 
         implementation(libs.koin.compose.viewmodel)
         implementation(libs.compose.material3)
@@ -21,6 +22,7 @@ kotlin {
     }
 
     sourceSets.commonTest.dependencies {
+        implementation(libs.coroutines.test)
         implementation(libs.kotlin.test)
     }
 }
