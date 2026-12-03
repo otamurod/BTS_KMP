@@ -22,6 +22,8 @@ import uz.otamurod.bts.core.ui.map.OrderMapState
 import uz.otamurod.bts.orders.domain.sample.SampleDataProvider
 import uz.otamurod.bts.orders.resources.Res
 import uz.otamurod.bts.orders.resources.back_to_orders
+import uz.otamurod.bts.orders.resources.offline_route_pending
+import uz.otamurod.bts.orders.resources.offline_route_visible
 import uz.otamurod.bts.orders.resources.order_not_found
 import uz.otamurod.bts.orders.resources.orders_error
 import uz.otamurod.bts.orders.resources.retry
@@ -29,6 +31,7 @@ import uz.otamurod.bts.orders.ui.model.OrderDetailState
 import uz.otamurod.bts.orders.ui.screen.detail.widgets.OrderDetailMessageWidget
 import uz.otamurod.bts.orders.ui.screen.detail.widgets.OrderDetailReadyWidget
 import uz.otamurod.bts.orders.ui.screen.detail.widgets.OrderDetailToolbarWidget
+import uz.otamurod.bts.orders.ui.screen.widgets.InternetConnectionNoticeWidget
 
 /** Displays a saved order and its host-rendered map. */
 @Composable
@@ -57,6 +60,7 @@ fun OrderDetailScreen(
         completedSegments = viewModel.completedSegments,
         waypoints = viewModel.waypoints,
         routeFailed = viewModel.routeFailed,
+        isOffline = viewModel.isOffline,
         locationStatus = viewModel.locationStatus,
         actions = OrderDetailActions(
             onBack = onBack,
@@ -78,6 +82,7 @@ private fun OrderDetailView(
     routeFailed: Boolean,
     locationStatus: LocationStatus,
     actions: OrderDetailActions,
+    isOffline: Boolean = false,
 ) {
     Column(
         modifier = Modifier
@@ -88,6 +93,17 @@ private fun OrderDetailView(
             state = state,
             onBack = actions.onBack,
         )
+
+        if (mapEnabled && state is OrderDetailState.Ready) {
+            InternetConnectionNoticeWidget(
+                isOffline = isOffline,
+                message = if (route.isEmpty()) {
+                    Res.string.offline_route_pending
+                } else {
+                    Res.string.offline_route_visible
+                },
+            )
+        }
 
         when (state) {
             OrderDetailState.Loading -> Box(
@@ -112,7 +128,7 @@ private fun OrderDetailView(
             is OrderDetailState.Ready -> OrderDetailReadyWidget(
                 order = state.order,
                 mapEnabled = mapEnabled,
-                routeFailed = routeFailed,
+                routeFailed = routeFailed && !isOffline,
                 locationStatus = locationStatus,
                 onRetryRoute = actions.onRetryRoute,
                 onOpenLocationSettings = actions.onOpenLocationSettings,

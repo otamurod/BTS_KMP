@@ -14,6 +14,10 @@ kotlin {
         implementation(libs.koin.core)
     }
 
+    sourceSets.iosTest.dependencies {
+        implementation(libs.sqlite.bundled)
+    }
+
     sourceSets.commonTest.dependencies {
         implementation(libs.kotlin.test)
     }

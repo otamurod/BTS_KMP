@@ -1,14 +1,14 @@
-import UIKit
 import Shared
+import UIKit
 import YandexMapsMobile
 
 final class NativeOrderMapFactory: NSObject, IosOrderMapFactory {
-    func makeOrderMap() -> any IosOrderMapApi {
-        NativeOrderMap()
+    func makeOrderMap(pickupIcon: UIImage, deliveryIcon: UIImage, liveIcon: UIImage) -> any IosOrderMapApi {
+        NativeOrderMap(pickupIcon: pickupIcon, deliveryIcon: deliveryIcon, liveIcon: liveIcon)
     }
 }
 
-private final class NativeOrderMap: UIView, IosOrderMapApi, YMKMapInputListener {
+private final class NativeOrderMap: UIView, IosOrderMapApi, YMKMapInputListener, YMKMapObjectDragListener {
     private static let green = UIColor(red: 72 / 255, green: 170 / 255, blue: 80 / 255, alpha: 1)
 
     private static let traveled = UIColor(red: 104 / 255, green: 125 / 255, blue: 153 / 255, alpha: 1)
@@ -16,13 +16,17 @@ private final class NativeOrderMap: UIView, IosOrderMapApi, YMKMapInputListener 
     private let mapView = YMKMapView(frame: .zero)!
     private var map: YMKMap { mapView.mapWindow.map }
     private lazy var markers = map.mapObjects.add()
-    private lazy var pickupMarker = makeMarker(symbol: "circle.circle.fill", tint: Self.green, in: markers)
-    private lazy var deliveryMarker = makeMarker(symbol: "mappin.circle.fill", tint: Self.green, in: markers)
-    private lazy var userMarker = makeMarker(symbol: "location.circle.fill", tint: .systemBlue, in: markers)
+    private let pickupIcon: UIImage
+    private let deliveryIcon: UIImage
+    private let liveIcon: UIImage
+    private lazy var pickupMarker = makeMarker(icon: pickupIcon, in: markers)
+    private lazy var deliveryMarker = makeMarker(icon: deliveryIcon, in: markers, isPin: true)
+    private lazy var userMarker = makeMarker(icon: liveIcon, in: markers)
     private lazy var waypointMarkers = markers.add()
     private var routeLine: YMKPolylineMapObject?
     private var completedSegments = 0
     private var waypointPoints: [IosMapPoint] = []
+    private var onStopMoved: ((OrderMapStop, IosMapPoint) -> Void)?
     private var onWaypointAdded: ((IosMapPoint) -> Void)?
     private var routePoints: [IosMapPoint] = []
     private var pickupPoint: IosMapPoint?
@@ -33,7 +37,10 @@ private final class NativeOrderMap: UIView, IosOrderMapApi, YMKMapInputListener 
 
     var view: UIView { self }
 
-    init() {
+    init(pickupIcon: UIImage, deliveryIcon: UIImage, liveIcon: UIImage) {
+        self.pickupIcon = pickupIcon
+        self.deliveryIcon = deliveryIcon
+        self.liveIcon = liveIcon
         super.init(frame: .zero)
         mapView.frame = bounds
         mapView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -41,7 +48,11 @@ private final class NativeOrderMap: UIView, IosOrderMapApi, YMKMapInputListener 
         map.addInputListener(with: self)
         markers.zIndex = 1
         userMarker.zIndex = 1
+        pickupMarker.isVisible = false
+        deliveryMarker.isVisible = false
         userMarker.isVisible = false
+        pickupMarker.setDragListenerWith(self)
+        deliveryMarker.setDragListenerWith(self)
     }
 
     required init?(coder: NSCoder) {
@@ -63,23 +74,48 @@ private final class NativeOrderMap: UIView, IosOrderMapApi, YMKMapInputListener 
         onWaypointAdded?(IosMapPoint(latitude: point.latitude, longitude: point.longitude))
     }
 
+    func onMapObjectDragStart(with mapObject: YMKMapObject) {}
+
+    func onMapObjectDrag(with mapObject: YMKMapObject, point: YMKPoint) {}
+
+    func onMapObjectDragEnd(with mapObject: YMKMapObject) {
+        guard let marker = mapObject as? YMKPlacemarkMapObject else { return }
+        let stop: OrderMapStop = marker == pickupMarker ? .pickup : .delivery
+        let point = marker.geometry
+
+        onStopMoved?(stop, IosMapPoint(latitude: point.latitude, longitude: point.longitude))
+    }
+
     func render(
-        pickup: IosMapPoint,
-        delivery: IosMapPoint,
+        pickup: IosMapPoint?,
+        delivery: IosMapPoint?,
         user: IosMapPoint?,
         route: [IosMapPoint],
         completedSegments: Int32,
         waypoints: [IosMapPoint],
+        onStopMoved: ((OrderMapStop, IosMapPoint) -> Void)?,
         onWaypointAdded: @escaping (IosMapPoint) -> Void
     ) {
         self.onWaypointAdded = onWaypointAdded
+        self.onStopMoved = onStopMoved
+        pickupMarker.isDraggable = onStopMoved != nil
+        deliveryMarker.isDraggable = onStopMoved != nil
         let stopsChanged = pickup != pickupPoint || delivery != deliveryPoint
 
         if stopsChanged {
             pickupPoint = pickup
             deliveryPoint = delivery
-            pickupMarker.geometry = pickup.yandexPoint
-            deliveryMarker.geometry = delivery.yandexPoint
+
+            if let pickup {
+                pickupMarker.geometry = pickup.yandexPoint
+            }
+
+            if let delivery {
+                deliveryMarker.geometry = delivery.yandexPoint
+            }
+            pickupMarker.isVisible = pickup != nil
+            deliveryMarker.isVisible = delivery != nil
+
             framedRoute = false
         }
 
@@ -102,7 +138,7 @@ private final class NativeOrderMap: UIView, IosOrderMapApi, YMKMapInputListener 
             waypointPoints = waypoints
             waypointMarkers.clear()
             for point in waypoints {
-                let marker = makeMarker(symbol: "mappin.circle.fill", tint: Self.green, in: waypointMarkers)
+                let marker = makeMarker(icon: deliveryIcon, in: waypointMarkers, isPin: true)
                 marker.geometry = point.yandexPoint
             }
         }
@@ -122,8 +158,9 @@ private final class NativeOrderMap: UIView, IosOrderMapApi, YMKMapInputListener 
         let horizontalMargin = width * 0.12
         let verticalMargin = height * 0.12
         if let point = window.worldToScreen(withWorldPoint: target),
-           (horizontalMargin...(width - horizontalMargin)).contains(point.x),
-           (verticalMargin...(height - verticalMargin)).contains(point.y) {
+            (horizontalMargin...(width - horizontalMargin)).contains(point.x),
+            (verticalMargin...(height - verticalMargin)).contains(point.y)
+        {
             return
         }
 
@@ -157,21 +194,25 @@ private final class NativeOrderMap: UIView, IosOrderMapApi, YMKMapInputListener 
             line.setPaletteColorWithColorIndex(1, color: Self.traveled)
             routeLine = line
         }
-        line.setStrokeColorsWithColors((0..<(routePoints.count - 1)).map {
-            NSNumber(value: $0 < completedSegments ? 1 : 0)
-        })
+        line.setStrokeColorsWithColors(
+            (0..<(routePoints.count - 1)).map {
+                NSNumber(value: $0 < completedSegments ? 1 : 0)
+            })
         line.isVisible = true
     }
 
     private func fitCamera() {
-        guard let pickupPoint, let deliveryPoint else { return }
-
         let width = Float(mapView.mapWindow.width())
         let height = Float(mapView.mapWindow.height())
         let padding: Float = 34
         guard width > padding * 2, height > padding * 2 else { return }
 
-        let points = [pickupPoint, deliveryPoint] + routePoints + waypointPoints
+        let points = [pickupPoint, deliveryPoint].compactMap { $0 } + routePoints + waypointPoints
+        if points.count < 2 {
+            let target = points.first?.yandexPoint ?? YMKPoint(latitude: 41.2995, longitude: 69.2401)
+            map.move(with: YMKCameraPosition(target: target, zoom: points.isEmpty ? 12 : 16, azimuth: 0, tilt: 0))
+            return
+        }
 
         let focus = YMKScreenRect(
             topLeft: YMKScreenPoint(x: padding, y: padding),
@@ -189,24 +230,21 @@ private final class NativeOrderMap: UIView, IosOrderMapApi, YMKMapInputListener 
         framedRoute = !routePoints.isEmpty
     }
 
-    private func makeMarker(symbol: String, tint: UIColor, in collection: YMKMapObjectCollection) -> YMKPlacemarkMapObject {
+    private func makeMarker(icon: UIImage, in collection: YMKMapObjectCollection, isPin: Bool = false) -> YMKPlacemarkMapObject {
         let marker = collection.addPlacemark()
-        let configuration = UIImage.SymbolConfiguration(pointSize: 25, weight: .semibold)
-
-        if let image = UIImage(systemName: symbol, withConfiguration: configuration) {
-            let tintedSymbol = image.withTintColor(tint, renderingMode: .alwaysOriginal)
-            let icon = UIGraphicsImageRenderer(size: tintedSymbol.size).image { _ in
-                tintedSymbol.draw(at: .zero)
-            }
-            marker.setIconWith(icon)
+        let style = YMKIconStyle()
+        if isPin {
+            style.anchor = NSValue(cgPoint: CGPoint(x: 0.5, y: 1))
         }
+
+        marker.setIconWith(icon, style: style)
 
         return marker
     }
 }
 
-private extension IosMapPoint {
-    var yandexPoint: YMKPoint {
+extension IosMapPoint {
+    fileprivate var yandexPoint: YMKPoint {
         YMKPoint(latitude: latitude, longitude: longitude)
     }
 }

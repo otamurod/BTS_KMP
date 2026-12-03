@@ -90,6 +90,9 @@ internal class AndroidLocationInteractor(
             context.unregisterReceiver(receiver)
         }
 
+        /**
+         * Rechecks permission and providers so location updates can resume after settings change.
+         */
         private fun checkAvailability() {
             when {
                 !hasPermission() -> {

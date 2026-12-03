@@ -16,6 +16,10 @@ internal class RouteProgress(private val points: List<Coordinates>) {
         point = points.first(),
     )
 
+    /**
+     * Projects [fix] forward along the route using [movementMeters] since the previous fix.
+     * Stops at [nextStop] while it is pending and returns false if the fix is off route.
+     */
     fun advance(
         fix: Coordinates,
         movementMeters: Double,
@@ -58,6 +62,9 @@ internal class RouteProgress(private val points: List<Coordinates>) {
             listOf(position.point) + points.drop(position.segment + 1)
         }
 
+    /**
+     * Finds the closest point on the part of the route between [startMeters] and [endMeters].
+     */
     private fun nearest(
         fix: Coordinates,
         startMeters: Double,
@@ -65,6 +72,9 @@ internal class RouteProgress(private val points: List<Coordinates>) {
     ): Position? {
         var best: Position? = null
         var bestDistance = Double.POSITIVE_INFINITY
+        /*
+         * Scale longitude by latitude before projecting the fix onto a segment.
+         */
         val longitudeScale = cos(fix.latitude * PI / 180.0)
 
         for (index in 0 until points.lastIndex) {
@@ -97,6 +107,9 @@ internal class RouteProgress(private val points: List<Coordinates>) {
                 continue
             }
 
+            /*
+             * Clip each segment to the allowed distance window before comparing matches.
+             */
             val minimum = ((startMeters - segmentStart) / segmentLength).coerceIn(0.0, 1.0)
             val maximum = ((endMeters - segmentStart) / segmentLength).coerceIn(minimum, 1.0)
             val fraction = ((fixX * x + fixY * y) / squaredLength).coerceIn(minimum, maximum)

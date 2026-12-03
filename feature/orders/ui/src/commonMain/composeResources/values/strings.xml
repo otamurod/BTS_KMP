@@ -11,8 +11,6 @@
     <string name="search">Qidirish</string>
     <string name="close_search">Qidiruvni yopish</string>
     <string name="more_options">Batafsil</string>
-    <string name="new_order_title">Yangi buyurtma</string>
-    <string name="new_order_pending">Xarita va manzil tanlash tez orada qo‘shiladi</string>
     <string name="order_not_found">Buyurtma topilmadi</string>
     <string name="back_to_orders">Buyurtmalarga qaytish</string>
     <string name="map_key_missing">Xarita hali sozlanmagan</string>
@@ -22,4 +20,22 @@
     <string name="location_denied">Joylashuvga ruxsat berilmagan</string>
     <string name="location_disabled">Joylashuv xizmati o‘chiq</string>
     <string name="settings">Sozlamalar</string>
+    <string name="create_order_title">Yangi buyurtma yaratish</string>
+    <string name="pickup_input">Qayerdan</string>
+    <string name="delivery_input">Qayerga</string>
+    <string name="confirm_order">Tasdiqlash</string>
+    <string name="address_required">Manzilni kiriting</string>
+    <string name="address_unresolved">Manzil topilmadi</string>
+    <string name="same_order_stop">Jo‘natish va yetkazish manzillari bir xil</string>
+    <string name="save_order_error">Buyurtmani saqlab bo‘lmadi</string>
+    <string name="offline_title">Internet aloqasi yo‘q</string>
+    <string name="offline_enable_internet">Wi-Fi tarmog‘iga ulaning yoki mobil internetni yoqing.</string>
+    <string name="offline_enable_internet_ios">Boshqaruv markazida Wi-Fi yoki mobil internetni yoqing.</string>
+    <string name="connection_restored">Internet aloqasi tiklandi</string>
+    <string name="internet_settings">OK</string>
+    <string name="offline_orders">Saqlangan buyurtmalarni ko‘rishingiz mumkin.</string>
+    <string name="offline_route_pending">Internet tiklanganda marshrut yuklanadi.</string>
+    <string name="offline_route_visible">Marshrut ko‘rinib turadi. Uni yangilash uchun internet kerak.</string>
+    <string name="offline_create_pending">Manzil va marshrut internet tiklanganda tekshiriladi.</string>
+    <string name="offline_create_ready">Buyurtmani qurilmaga saqlashingiz mumkin.</string>
 </resources>

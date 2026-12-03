@@ -39,7 +39,7 @@ class OrderDetailRoutingTest {
         val deviation = pickup.copy(longitude = pickup.longitude - 0.003)
         val location = FakeLocation()
         val router = TestRouter()
-        val model = OrderDetailViewModel(TestOrders(order), location, router)
+        val model = OrderDetailViewModel(TestOrders(order), location, router) { flowOf(true) }
 
         try {
             model.observe(order.id)
@@ -98,15 +98,70 @@ class OrderDetailRoutingTest {
         }
     }
 
+    @Test
+    fun keepsRoadAndProgressOfflineAndRoutesThroughNewStopOnReconnect() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val order = SampleDataProvider().provide().first()
+        val pickup = order.pickup.coordinates
+        val delivery = order.delivery.coordinates
+        val start = pickup.copy(latitude = pickup.latitude - 0.002)
+        val halfway = pickup.copy(latitude = pickup.latitude - 0.001)
+        val waypoint = Coordinates(41.314, 69.300)
+        val location = FakeLocation()
+        val router = TestRouter()
+        val online = MutableStateFlow(false)
+        val model = OrderDetailViewModel(TestOrders(order), location, router) { online }
+
+        try {
+            location.status.value = LocationStatus.Available(start)
+            model.observe(order.id)
+            model.startForeground(mapEnabled = true)
+            runCurrent()
+            assertTrue(model.isOffline)
+            assertTrue(model.route.isEmpty())
+            assertEquals(0, router.calls)
+
+            online.value = true
+            runCurrent()
+            assertEquals(listOf(start, pickup, delivery), model.route)
+            assertEquals(1, router.calls)
+
+            online.value = false
+            runCurrent()
+            location.status.value = LocationStatus.Available(halfway)
+            runCurrent()
+            model.addWaypoint(waypoint)
+            model.retryRoute()
+            runCurrent()
+            assertEquals(listOf(waypoint), model.waypoints)
+            assertEquals(1, model.completedSegments)
+            assertEquals(listOf(pickup, delivery), model.route.drop(2))
+            assertEquals(1, router.calls)
+
+            online.value = true
+            runCurrent()
+            assertEquals(listOf(start, halfway, pickup, waypoint, delivery), model.route)
+            assertEquals(1, model.completedSegments)
+            assertEquals(halfway, router.origin)
+            assertEquals(2, router.calls)
+        } finally {
+            model.viewModelScope.cancel()
+            runCurrent()
+            Dispatchers.resetMain()
+        }
+    }
+
     private class TestRouter : DrivingRouteInteractorApi {
         var available = true
         var origin: Coordinates? = null
+        var calls = 0
 
         override suspend fun findRoute(
             origin: Coordinates,
             destination: Coordinates,
             waypoints: List<Coordinates>,
         ): DrivingRoute? {
+            calls++
             this.origin = origin
             return if (available) DrivingRoute(listOf(origin) + waypoints + destination, 1000) else null
         }
