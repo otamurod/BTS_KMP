@@ -12,4 +12,8 @@ kotlin {
 
         api(libs.coroutines.core)
     }
+
+    sourceSets.commonTest.dependencies {
+        implementation(libs.kotest.assertions)
+    }
 }

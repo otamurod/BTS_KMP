@@ -36,6 +36,7 @@ class OrdersViewModel(
     private var locationJob: Job? = null
     private var searchJob: Job? = null
     private var appliedSearchQuery = ""
+    private var isForeground = false
 
     init {
         retry()
@@ -83,7 +84,21 @@ class OrdersViewModel(
         deviceCoordinates.value = coordinates
     }
 
-    fun startLocation() {
+    internal fun startForeground() {
+        isForeground = true
+        startLocation()
+    }
+
+    internal fun stopForeground() {
+        isForeground = false
+        stopLocation()
+    }
+
+    private fun startLocation() {
+        if (!isForeground) {
+            return
+        }
+
         if (locationJob?.isActive == true && locationStatus != LocationStatus.PermissionRequired &&
             locationStatus != LocationStatus.PermissionDenied && locationStatus != LocationStatus.ServicesDisabled
         ) {
@@ -111,12 +126,12 @@ class OrdersViewModel(
         }
     }
 
-    fun stopLocation() {
+    private fun stopLocation() {
         locationJob?.cancel()
         locationJob = null
     }
 
-    fun onPermissionResult(granted: Boolean) {
+    internal fun onPermissionResult(granted: Boolean) {
         if (granted) {
             startLocation()
         } else {

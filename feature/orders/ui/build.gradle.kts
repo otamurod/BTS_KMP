@@ -1,5 +1,6 @@
 plugins {
     id("bts.kmp.compose.library")
+    alias(libs.plugins.mokkery)
 }
 
 kotlin {
@@ -24,6 +25,7 @@ kotlin {
     sourceSets.commonTest.dependencies {
         implementation(libs.coroutines.test)
         implementation(libs.kotlin.test)
+        implementation(libs.kotest.assertions)
     }
 }
 

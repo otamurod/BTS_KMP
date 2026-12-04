@@ -1,19 +1,28 @@
 package uz.otamurod.bts.orders.ui.screen.create
 
 import androidx.lifecycle.viewModelScope
+import dev.mokkery.answering.calls
+import dev.mokkery.answering.returns
+import dev.mokkery.every
+import dev.mokkery.everySuspend
+import dev.mokkery.matcher.any
+import dev.mokkery.mock
+import dev.mokkery.verify
+import dev.mokkery.verify.VerifyMode
+import dev.mokkery.verifySuspend
+import io.kotest.matchers.shouldBe
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertNull
-import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -37,258 +46,332 @@ import uz.otamurod.bts.orders.ui.model.NewOrderError
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class NewOrderViewModelTest {
-    @Test
-    fun draggedPickupWinsAgainstOldSearchAndLateGps() = runTest {
-        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
-        val location = FakeLocation()
-        val model = NewOrderViewModel(location, FakeGeocoding(), FakeDriving(), FakeOrders(), onlineConnection)
-        try {
-            model.startLocation()
-            model.edit(OrderMapStop.PICKUP, "old search")
-            advanceTimeBy(500)
-            model.usePoint(OrderMapStop.PICKUP, dragPoint)
-            location.status.value = LocationStatus.Available(oldPoint)
-            advanceUntilIdle()
+    private lateinit var dispatcher: TestDispatcher
+    private lateinit var viewModel: NewOrderViewModel
+    private lateinit var location: LocationInteractorApi
+    private lateinit var geocoding: GeocodingInteractorApi
+    private lateinit var driving: DrivingRouteInteractorApi
+    private lateinit var orders: CreateOrderInteractorApi
+    private lateinit var connection: InternetConnectionInteractorApi
+    private lateinit var locationStatus: MutableStateFlow<LocationStatus>
+    private lateinit var online: MutableStateFlow<Boolean>
+    private var routeAvailable = true
+    private var routeDelay = 0L
 
-            assertEquals(dragPoint, model.state.pickup.pin)
-            assertEquals(dragPoint, model.state.pickup.address?.coordinates)
-            assertEquals("Dragged street", model.state.pickup.text)
-            assertFalse(model.state.awaitingPickupFix)
-        } finally {
-            model.viewModelScope.cancel()
-            runCurrent()
-            Dispatchers.resetMain()
-        }
-    }
-
-    @Test
-    fun firstFixAutofillsPickupAndConfirmWritesExactlyOneOrder() = runTest {
-        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
-        val location = FakeLocation()
-        val orders = FakeOrders()
-        val model = NewOrderViewModel(location, FakeGeocoding(), FakeDriving(), orders, onlineConnection)
-
-        try {
-            model.confirm()
-            assertEquals(AddressError.REQUIRED, model.state.pickup.error)
-            assertEquals(AddressError.REQUIRED, model.state.delivery.error)
-            model.startLocation()
-            location.status.value = LocationStatus.Available(dragPoint)
-            runCurrent()
-            model.edit(OrderMapStop.DELIVERY, "Dropoff")
-            advanceUntilIdle()
-            assertEquals(1850, model.state.route?.distanceMeters)
-
-            model.confirm()
-            model.confirm()
-            advanceUntilIdle()
-            assertEquals(1, orders.inserts)
-            assertEquals(dragPoint, orders.pickup?.coordinates)
-            assertEquals(dropoffPoint, orders.delivery?.coordinates)
-            assertTrue(model.state.saved)
-            assertNull(model.state.pickup.address)
-        } finally {
-            model.viewModelScope.cancel()
-            runCurrent()
-            Dispatchers.resetMain()
-        }
-    }
-
-    @Test
-    fun permissionRecoveryAndRouteRetryKeepTheManualDraft() = runTest {
-        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
-        val location = FakeLocation()
-        val driving = FakeDriving()
-        val orders = FakeOrders()
-        val model = NewOrderViewModel(location, FakeGeocoding(), driving, orders, onlineConnection)
-        try {
-            location.status.value = LocationStatus.PermissionDenied
-            model.startLocation()
-            runCurrent()
-            model.openSettings()
-            assertEquals(LocationStatus.PermissionDenied, location.openedSettingsFor)
-
-            model.usePoint(OrderMapStop.PICKUP, dragPoint)
-            model.edit(OrderMapStop.DELIVERY, "Dropoff")
-            model.stopLocation()
-            location.status.value = LocationStatus.Available(oldPoint)
-            model.startLocation()
-            driving.available = false
-            advanceUntilIdle()
-            assertEquals(LocationStatus.Available(oldPoint), model.state.location)
-            assertEquals(dragPoint, model.state.pickup.address?.coordinates)
-
-            model.confirm()
-            advanceUntilIdle()
-            assertEquals(NewOrderError.ROUTE, model.state.submitError)
-            assertEquals("Dropoff", model.state.delivery.text)
-            assertEquals(0, orders.inserts)
-
-            driving.available = true
-            model.confirm()
-            advanceUntilIdle()
-            assertEquals(1, orders.inserts)
-        } finally {
-            model.viewModelScope.cancel()
-            runCurrent()
-            Dispatchers.resetMain()
-        }
-    }
-
-    @Test
-    fun resumesOnlyLatestAddressLookupsAndSavesPreparedOrderOffline() = runTest {
-        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
-        val online = MutableStateFlow(true)
-        val geocoding = FakeGeocoding()
-        val driving = FakeDriving()
-        val orders = FakeOrders()
-        val model = NewOrderViewModel(FakeLocation(), geocoding, driving, orders) { online }
-
-        try {
-            model.edit(OrderMapStop.DELIVERY, "old search")
-            advanceTimeBy(400)
-            assertTrue(model.state.delivery.loading)
-            assertEquals(listOf("old search"), geocoding.queries)
-
-            online.value = false
-            runCurrent()
-            model.edit(OrderMapStop.DELIVERY, "First offline edit")
-            model.edit(OrderMapStop.DELIVERY, "Latest offline edit")
-            model.usePoint(OrderMapStop.PICKUP, dragPoint)
-            model.confirm()
-            advanceUntilIdle()
-
-            assertTrue(model.state.isOffline)
-            assertFalse(model.state.delivery.loading)
-            assertEquals("Latest offline edit", model.state.delivery.text)
-            assertEquals(dragPoint, model.state.pickup.pin)
-            assertNull(model.state.delivery.address)
-            assertEquals(listOf("old search"), geocoding.queries)
-            assertEquals(0, geocoding.reverseCalls)
-            assertEquals(0, driving.calls)
-            assertEquals(0, orders.inserts)
-
-            online.value = true
-            advanceUntilIdle()
-            assertEquals(listOf("old search", "Latest offline edit"), geocoding.queries)
-            assertEquals(1, geocoding.reverseCalls)
-            assertEquals(1850, model.state.route?.distanceMeters)
-            assertEquals(1, driving.calls)
-
-            online.value = false
-            runCurrent()
-            assertEquals(1850, model.state.route?.distanceMeters)
-            model.confirm()
-            advanceUntilIdle()
-            assertEquals(1, orders.inserts)
-            assertEquals(1, driving.calls)
-            assertTrue(model.state.saved)
-        } finally {
-            model.viewModelScope.cancel()
-            runCurrent()
-            Dispatchers.resetMain()
-        }
-    }
-
-    @Test
-    fun reconnectBuildsPreviewWithoutResubmittingInterruptedOrder() = runTest {
-        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
-        val online = MutableStateFlow(true)
-        val driving = FakeDriving().apply { available = false }
-        val orders = FakeOrders()
-        val model = NewOrderViewModel(FakeLocation(), FakeGeocoding(), driving, orders) { online }
-
-        try {
-            model.usePoint(OrderMapStop.PICKUP, dragPoint)
-            model.edit(OrderMapStop.DELIVERY, "Dropoff")
-            advanceUntilIdle()
-            assertEquals(NewOrderError.ROUTE, model.state.submitError)
-
-            driving.available = true
-            driving.requestDelay = 1000L
-            model.confirm()
-            runCurrent()
-            assertTrue(model.state.saving)
-
-            online.value = false
-            runCurrent()
-            assertFalse(model.state.saving)
-            assertNull(model.state.submitError)
-
-            online.value = true
-            advanceUntilIdle()
-            assertEquals(1850, model.state.route?.distanceMeters)
-            assertEquals(0, orders.inserts)
-        } finally {
-            model.viewModelScope.cancel()
-            runCurrent()
-            Dispatchers.resetMain()
-        }
-    }
-
-    private class FakeLocation : LocationInteractorApi {
-        val status = MutableStateFlow<LocationStatus>(LocationStatus.WaitingForFix)
-        override fun observe() = status
-        var openedSettingsFor: LocationStatus? = null
-        override fun openSettings(status: LocationStatus) {
-            openedSettingsFor = status
-        }
-    }
-
-    private class FakeGeocoding : GeocodingInteractorApi {
-        val queries = mutableListOf<String>()
-        var reverseCalls = 0
-
-        override suspend fun search(query: String, near: Coordinates): GeocodedAddress {
-            queries += query
-            return if (query == "old search") {
+    @BeforeTest
+    fun setup() {
+        dispatcher = StandardTestDispatcher()
+        Dispatchers.setMain(dispatcher)
+        locationStatus = MutableStateFlow(LocationStatus.WaitingForFix)
+        online = MutableStateFlow(true)
+        routeAvailable = true
+        routeDelay = 0L
+        location = mock()
+        geocoding = mock()
+        driving = mock()
+        orders = mock()
+        connection = mock()
+        every { location.observe() } returns locationStatus
+        every { location.openSettings(any()) } returns Unit
+        every { connection.observe() } returns online
+        everySuspend { geocoding.search(any(), any()) } calls { (query: String) ->
+            if (query == "old search") {
                 withContext(NonCancellable) { delay(1000) }
                 GeocodedAddress(oldPoint, query, "Tashkent", query)
             } else {
                 GeocodedAddress(dropoffPoint, query, "Tashkent", query)
             }
         }
+        everySuspend { geocoding.reverse(any()) } returns draggedAddress
+        everySuspend { driving.findRoute(any(), any(), any()) } calls { args ->
+            val origin: Coordinates = args.arg(0)
+            val destination: Coordinates = args.arg(1)
+            delay(routeDelay.milliseconds)
+            DrivingRoute(listOf(origin, destination), 1850).takeIf { routeAvailable }
+        }
+        everySuspend { orders.create(any(), any(), 1850) } calls { delay(100.milliseconds) }
+        initViewModel()
+    }
 
-        override suspend fun reverse(point: Coordinates): GeocodedAddress {
-            reverseCalls++
-            return GeocodedAddress(oldPoint, "Dragged street", "Tashkent", "Dragged street")
+    @AfterTest
+    fun cleanup() {
+        viewModel.viewModelScope.cancel()
+        dispatcher.scheduler.runCurrent()
+        Dispatchers.resetMain()
+    }
+
+    private fun initViewModel() {
+        viewModel = NewOrderViewModel(
+            location = location,
+            geocoding = geocoding,
+            driving = driving,
+            orders = orders,
+            connection = connection,
+        )
+    }
+
+    @Test
+    fun `should keep the dragged pickup when older results arrive`() = runTest(dispatcher) {
+        val expected = dragPoint
+        val expectedCoordinates = dragPoint
+        val expectedText = "Dragged street"
+        val expectedAwaitingPickupFix = false
+
+        viewModel.startLocation()
+        viewModel.edit(OrderMapStop.PICKUP, "old search")
+        advanceTimeBy(500.milliseconds)
+        viewModel.usePoint(OrderMapStop.PICKUP, dragPoint)
+        locationStatus.value = LocationStatus.Available(oldPoint)
+        advanceUntilIdle()
+        val actual = viewModel.state.pickup.pin
+        val actualCoordinates = viewModel.state.pickup.address?.coordinates
+        val actualText = viewModel.state.pickup.text
+        val actualAwaitingPickupFix = viewModel.state.awaitingPickupFix
+
+        actual shouldBe expected
+        actualCoordinates shouldBe expectedCoordinates
+        actualText shouldBe expectedText
+        actualAwaitingPickupFix shouldBe expectedAwaitingPickupFix
+    }
+
+    @Test
+    fun `should fill pickup from GPS and save once when confirmed repeatedly`() = runTest(dispatcher) {
+        val expected = AddressError.REQUIRED
+        val expectedError = AddressError.REQUIRED
+        val expectedDistanceMeters = 1850
+        val expectedSaved = true
+        val expectedAddress = null
+
+        viewModel.confirm()
+        val actual = viewModel.state.pickup.error
+        val actualError = viewModel.state.delivery.error
+
+        actual shouldBe expected
+        actualError shouldBe expectedError
+
+        viewModel.startLocation()
+        locationStatus.value = LocationStatus.Available(dragPoint)
+        runCurrent()
+        viewModel.edit(OrderMapStop.DELIVERY, "Dropoff")
+        advanceUntilIdle()
+        val actualDistanceMeters = viewModel.state.route?.distanceMeters
+
+        actualDistanceMeters shouldBe expectedDistanceMeters
+
+        viewModel.confirm()
+        viewModel.confirm()
+        advanceUntilIdle()
+        val actualSaved = viewModel.state.saved
+        val actualAddress = viewModel.state.pickup.address
+
+        actualSaved shouldBe expectedSaved
+        actualAddress shouldBe expectedAddress
+        verifySuspend(VerifyMode.exactly(1)) {
+            orders.create(
+                pickup = pickupStop,
+                delivery = deliveryStop,
+                distanceMeters = 1850,
+            )
+        }
+        verifySuspend(VerifyMode.exactly(0)) {
+            orders.create(any(), any(), any())
         }
     }
 
-    private class FakeDriving : DrivingRouteInteractorApi {
-        var available = true
-        var requestDelay = 0L
-        var calls = 0
+    @Test
+    fun `should preserve the draft when permission recovers and routing retries`() = runTest(dispatcher) {
+        val expected = LocationStatus.Available(oldPoint)
+        val expectedCoordinates = dragPoint
+        val expectedSubmitError = NewOrderError.ROUTE
+        val expectedText = "Dropoff"
 
-        override suspend fun findRoute(
-            origin: Coordinates,
-            destination: Coordinates,
-            waypoints: List<Coordinates>,
-        ): DrivingRoute? {
-            calls++
-            delay(requestDelay)
-            return if (available) DrivingRoute(listOf(origin, destination), 1850) else null
+        locationStatus.value = LocationStatus.PermissionDenied
+        viewModel.startLocation()
+        runCurrent()
+        viewModel.openSettings()
+        viewModel.usePoint(OrderMapStop.PICKUP, dragPoint)
+        viewModel.edit(OrderMapStop.DELIVERY, "Dropoff")
+        viewModel.stopLocation()
+        locationStatus.value = LocationStatus.Available(oldPoint)
+        viewModel.startLocation()
+        routeAvailable = false
+        advanceUntilIdle()
+        val actual = viewModel.state.location
+        val actualCoordinates = viewModel.state.pickup.address?.coordinates
+
+        actual shouldBe expected
+        actualCoordinates shouldBe expectedCoordinates
+        verify(VerifyMode.exactly(1)) {
+            location.openSettings(LocationStatus.PermissionDenied)
+        }
+
+        viewModel.confirm()
+        advanceUntilIdle()
+        val actualSubmitError = viewModel.state.submitError
+        val actualText = viewModel.state.delivery.text
+
+        actualSubmitError shouldBe expectedSubmitError
+        actualText shouldBe expectedText
+        verifySuspend(VerifyMode.exactly(0)) {
+            orders.create(any(), any(), any())
+        }
+
+        routeAvailable = true
+        viewModel.confirm()
+        advanceUntilIdle()
+        verifySuspend(VerifyMode.exactly(1)) {
+            orders.create(any(), any(), 1850)
         }
     }
 
-    private class FakeOrders : CreateOrderInteractorApi {
-        var inserts = 0
-        var pickup: OrderStop? = null
-        var delivery: OrderStop? = null
+    @Test
+    fun `should use the latest addresses when reconnecting before an offline save`() = runTest(dispatcher) {
+        val expected = true
+        val expectedIsOffline = true
+        val expectedLoading = false
+        val expectedText = "Latest offline edit"
+        val expectedPin = dragPoint
+        val expectedAddress = null
+        val expectedDistanceMeters = 1850
+        val expectedDistanceMeters2 = 1850
+        val expectedSaved = true
 
-        override suspend fun create(pickup: OrderStop, delivery: OrderStop, distanceMeters: Int) {
-            delay(100)
-            inserts++
-            this.pickup = pickup
-            this.delivery = delivery
-            assertEquals(1850, distanceMeters)
+        viewModel.edit(OrderMapStop.DELIVERY, "old search")
+        advanceTimeBy(400.milliseconds)
+        val actual = viewModel.state.delivery.loading
+
+        actual shouldBe expected
+        verifySuspend(VerifyMode.exactly(1)) {
+            geocoding.search("old search", any())
+        }
+
+        online.value = false
+        runCurrent()
+        viewModel.edit(OrderMapStop.DELIVERY, "First offline edit")
+        viewModel.edit(OrderMapStop.DELIVERY, "Latest offline edit")
+        viewModel.usePoint(OrderMapStop.PICKUP, dragPoint)
+        viewModel.confirm()
+        advanceUntilIdle()
+        val actualIsOffline = viewModel.state.isOffline
+        val actualLoading = viewModel.state.delivery.loading
+        val actualText = viewModel.state.delivery.text
+        val actualPin = viewModel.state.pickup.pin
+        val actualAddress = viewModel.state.delivery.address
+
+        actualIsOffline shouldBe expectedIsOffline
+        actualLoading shouldBe expectedLoading
+        actualText shouldBe expectedText
+        actualPin shouldBe expectedPin
+        actualAddress shouldBe expectedAddress
+        verifySuspend(VerifyMode.exactly(0)) {
+            geocoding.search(any(), any())
+        }
+        verifySuspend(VerifyMode.exactly(0)) {
+            geocoding.reverse(any())
+        }
+        verifySuspend(VerifyMode.exactly(0)) {
+            driving.findRoute(any(), any(), any())
+        }
+        verifySuspend(VerifyMode.exactly(0)) {
+            orders.create(any(), any(), any())
+        }
+
+        online.value = true
+        advanceUntilIdle()
+        verifySuspend(VerifyMode.exactly(1)) {
+            geocoding.search("Latest offline edit", any())
+        }
+        verifySuspend(VerifyMode.exactly(1)) {
+            geocoding.reverse(dragPoint)
+        }
+
+        val actualDistanceMeters = viewModel.state.route?.distanceMeters
+
+        actualDistanceMeters shouldBe expectedDistanceMeters
+        verifySuspend(VerifyMode.exactly(1)) {
+            driving.findRoute(dragPoint, dropoffPoint, emptyList())
+        }
+
+        online.value = false
+        runCurrent()
+        val actualDistanceMeters2 = viewModel.state.route?.distanceMeters
+
+        actualDistanceMeters2 shouldBe expectedDistanceMeters2
+
+        viewModel.confirm()
+        advanceUntilIdle()
+        val actualSaved = viewModel.state.saved
+
+        actualSaved shouldBe expectedSaved
+        verifySuspend(VerifyMode.exactly(1)) {
+            orders.create(any(), any(), 1850)
+        }
+        verifySuspend(VerifyMode.exactly(0)) {
+            driving.findRoute(any(), any(), any())
+        }
+    }
+
+    @Test
+    fun `should rebuild the preview without resubmitting when connectivity returns`() = runTest(dispatcher) {
+        val expected = NewOrderError.ROUTE
+        val expectedSaving = true
+        val expectedSaving2 = false
+        val expectedSubmitError = null
+        val expectedDistanceMeters = 1850
+
+        routeAvailable = false
+        viewModel.usePoint(OrderMapStop.PICKUP, dragPoint)
+        viewModel.edit(OrderMapStop.DELIVERY, "Dropoff")
+        advanceUntilIdle()
+        val actual = viewModel.state.submitError
+
+        actual shouldBe expected
+
+        routeAvailable = true
+        routeDelay = 1000L
+        viewModel.confirm()
+        runCurrent()
+        val actualSaving = viewModel.state.saving
+
+        actualSaving shouldBe expectedSaving
+
+        online.value = false
+        runCurrent()
+        val actualSaving2 = viewModel.state.saving
+        val actualSubmitError = viewModel.state.submitError
+
+        actualSaving2 shouldBe expectedSaving2
+        actualSubmitError shouldBe expectedSubmitError
+
+        online.value = true
+        advanceUntilIdle()
+        val actualDistanceMeters = viewModel.state.route?.distanceMeters
+
+        actualDistanceMeters shouldBe expectedDistanceMeters
+        verifySuspend(VerifyMode.exactly(0)) {
+            orders.create(any(), any(), any())
         }
     }
 
     private companion object {
-        val onlineConnection = InternetConnectionInteractorApi { flowOf(true) }
         val oldPoint = Coordinates(41.29, 69.24)
         val dragPoint = Coordinates(41.28, 69.23)
         val dropoffPoint = Coordinates(41.31, 69.26)
+        val pickupStop = OrderStop(
+            street = "Dragged street",
+            locality = "Tashkent",
+            coordinates = dragPoint,
+        )
+        val deliveryStop = OrderStop(
+            street = "Dropoff",
+            locality = "Tashkent",
+            coordinates = dropoffPoint,
+        )
+        val draggedAddress = GeocodedAddress(
+            coordinates = oldPoint,
+            street = "Dragged street",
+            locality = "Tashkent",
+            formattedAddress = "Dragged street",
+        )
     }
 }

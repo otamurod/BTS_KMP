@@ -16,7 +16,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,6 +30,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.icerock.moko.permissions.DeniedAlwaysException
 import dev.icerock.moko.permissions.DeniedException
@@ -92,11 +92,11 @@ fun OrdersScreen(
         }
     }
 
-    DisposableEffect(viewModel) {
-        viewModel.startLocation()
+    LifecycleStartEffect(viewModel) {
+        viewModel.startForeground()
 
-        onDispose {
-            viewModel.stopLocation()
+        onStopOrDispose {
+            viewModel.stopForeground()
         }
     }
 
@@ -123,9 +123,9 @@ fun OrdersScreen(
         event = Lifecycle.Event.ON_RESUME,
     ) {
         scope.launch {
-            if (permissionsController.isPermissionGranted(Permission.LOCATION)) {
-                viewModel.onPermissionResult(true)
-            }
+            viewModel.onPermissionResult(
+                granted = permissionsController.isPermissionGranted(Permission.LOCATION),
+            )
         }
     }
 
