@@ -1,6 +1,8 @@
 rootProject.name = "BTS_KMP"
 
 pluginManagement {
+    includeBuild("buildlogic")
+
     repositories {
         google {
             mavenContent {
@@ -29,3 +31,13 @@ dependencyResolutionManagement {
 
 include(":androidApp")
 include(":shared")
+
+include(
+    ":core:domain",
+    ":core:data",
+    ":core:ui",
+    ":data:database",
+    ":feature:orders:domain",
+    ":feature:orders:data",
+    ":feature:orders:ui",
+)
