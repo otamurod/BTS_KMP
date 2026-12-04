@@ -19,14 +19,6 @@ kotlin {
     }
     android {
         namespace = "uz.otamurod.bts.shared"
-        withHostTest {
-            isIncludeAndroidResources = true
-        }
-        withDeviceTestBuilder {
-            sourceSetTreeName = "test"
-        }.configure {
-            instrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        }
     }
     sourceSets {
         androidMain.dependencies {
@@ -58,9 +50,6 @@ kotlin {
         iosMain.dependencies {
             api(project(":core:data"))
             api(project(":core:ui"))
-        }
-        getByName("androidDeviceTest").dependencies {
-            implementation(libs.androidx.testRunner)
         }
     }
 }

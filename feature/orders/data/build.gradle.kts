@@ -1,5 +1,6 @@
 plugins {
     id("bts.kmp.library")
+    alias(libs.plugins.mokkery)
 }
 
 kotlin {
@@ -14,11 +15,8 @@ kotlin {
         implementation(libs.koin.core)
     }
 
-    sourceSets.iosTest.dependencies {
-        implementation(libs.sqlite.bundled)
-    }
-
     sourceSets.commonTest.dependencies {
-        implementation(libs.kotlin.test)
+        implementation(libs.kotest.assertions)
+        implementation(libs.coroutines.test)
     }
 }

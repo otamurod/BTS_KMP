@@ -1,5 +1,6 @@
 plugins {
     id("bts.kmp.library")
+    alias(libs.plugins.mokkery)
 }
 
 kotlin {
@@ -19,6 +20,7 @@ kotlin {
             implementation(libs.yandex.mapkit)
         }
         iosTest.dependencies {
+            implementation(libs.kotest.assertions)
             implementation(libs.coroutines.test)
         }
     }
